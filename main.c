@@ -363,7 +363,7 @@ void printSemesterGpa(int semesters[], int credits[], float finalSum[], int numT
         {
             long long sum10 = (long long)(finalSum[i] * 10.0f + 0.5f);
             foundSubjects++;
-            weightedSumScaled += sum10 * credits[i] * (2520 / numTests[i]);
+            weightedSumScaled += sum10 * credits[i] * (commonTestMultiple / numTests[i]);
             totalCredits += credits[i];
         }
     }
