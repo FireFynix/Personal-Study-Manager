@@ -347,6 +347,43 @@ void printGradebook(int numTests[], float grades[][10], float finalAvg[], int nu
     }
 }
 
+void printSemesterGpa(int semesters[], int credits[], float finalSum[], int numTests[], int numSubjects, int searchS)
+{
+    int foundSubjects = 0;
+    int totalCredits = 0;
+    // 2520 is the LCM of 1..10 (all possible numTests values), keeping weightedSumScaled exact as an integer.
+    int commonTestMultiple = 2520;
+    // sum10 is scaled by 10 and GPA needs 2 decimal places (x100), so denominator scale is 2520 * 10 / 100 = 252.
+    long long gpaScaleFactor = commonTestMultiple / 10;
+    long long weightedSumScaled = 0;
+
+    for (int i = 0; i < numSubjects; i++)
+    {
+        if (semesters[i] == searchS)
+        {
+            long long sum10 = (long long)(finalSum[i] * 10.0f + 0.5f);
+            foundSubjects++;
+            weightedSumScaled += sum10 * credits[i] * (commonTestMultiple / numTests[i]);
+            totalCredits += credits[i];
+        }
+    }
+
+    if (foundSubjects == 0)
+    {
+        printf("No subjects found for this semester.\n");
+    }
+    else if (totalCredits == 0)
+    {
+        printf("Cannot calculate GPA (total credits is 0).\n");
+    }
+    else
+    {
+        long long denominator = gpaScaleFactor * totalCredits;
+        long long gpa100 = (2 * weightedSumScaled + denominator) / (2 * denominator);
+        printf("Semester %d GPA: %lld.%02lld\n", searchS, gpa100 / 100, gpa100 % 100);
+    }
+}
+
 int main(void)
 {
     int numSubjects = readValidInput(1, 10, 10);
@@ -435,5 +472,7 @@ int main(void)
 
     printGradebook(numTests, grades, finalAvg, numSubjects);
 
+    printSemesterGpa(semesters, credits, finalSum, numTests, numSubjects, searchS);
+    
     return 0;
 }
