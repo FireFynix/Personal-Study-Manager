@@ -351,15 +351,15 @@ void printSemesterGpa(int semesters[], int credits[], float finalSum[], int numT
 {
     int foundSubjects = 0;
     int totalCredits = 0;
-    float weightedSum = 0.0f;
+    long long weightedSumScaled = 0;
 
     for (int i = 0; i < numSubjects; i++)
     {
         if (semesters[i] == searchS)
         {
-            float exactAvg = finalSum[i] / numTests[i];
+            long long sum10 = (long long)(finalSum[i] * 10.0f + 0.5f);
             foundSubjects++;
-            weightedSum += exactAvg * credits[i];
+            weightedSumScaled += sum10 * credits[i] * (2520 / numTests[i]);
             totalCredits += credits[i];
         }
     }
@@ -374,8 +374,9 @@ void printSemesterGpa(int semesters[], int credits[], float finalSum[], int numT
     }
     else
     {
-        float gpa = weightedSum / totalCredits;
-        printf("Semester %d GPA: %.2f\n", searchS, gpa);
+        long long denominator = 252LL * totalCredits;
+        long long gpa100 = (2 * weightedSumScaled + denominator) / (2 * denominator);
+        printf("Semester %d GPA: %lld.%02lld\n", searchS, gpa100 / 100, gpa100 % 100);
     }
 }
 
