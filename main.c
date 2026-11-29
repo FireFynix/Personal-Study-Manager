@@ -351,6 +351,10 @@ void printSemesterGpa(int semesters[], int credits[], float finalSum[], int numT
 {
     int foundSubjects = 0;
     int totalCredits = 0;
+    // 2520 is the LCM of 1..10 (all possible numTests values), keeping weightedSumScaled exact as an integer.
+    int commonTestMultiple = 2520;
+    // sum10 is scaled by 10 and GPA needs 2 decimal places (x100), so denominator scale is 2520 * 10 / 100 = 252.
+    long long gpaScaleFactor = commonTestMultiple / 10;
     long long weightedSumScaled = 0;
 
     for (int i = 0; i < numSubjects; i++)
@@ -374,7 +378,7 @@ void printSemesterGpa(int semesters[], int credits[], float finalSum[], int numT
     }
     else
     {
-        long long denominator = 252LL * totalCredits;
+        long long denominator = gpaScaleFactor * totalCredits;
         long long gpa100 = (2 * weightedSumScaled + denominator) / (2 * denominator);
         printf("Semester %d GPA: %lld.%02lld\n", searchS, gpa100 / 100, gpa100 % 100);
     }
