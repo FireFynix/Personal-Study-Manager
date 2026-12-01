@@ -1,5 +1,6 @@
 #include <stdio.h>
 #include <stdbool.h>
+#include <string.h>
 
 float calculateSum(float grades[], int n)
 {
@@ -336,12 +337,112 @@ void printGrades(float grades[], int numTests)
     }
 }
 
-void printGradebook(int numTests[], float grades[][10], float finalAvg[], int numSubjects)
+void clearInputBuffer(void)
+{
+    int ch;
+    while ((ch = getchar()) != '\n' && ch != EOF)
+    {
+    }
+}
+
+void trimWhitespace(char str[])
+{
+    int start = 0;
+    while (str[start] == ' ' || str[start] == '\t')
+    {
+        start++;
+    }
+
+    int len = (int)strlen(str);
+    int end = len - 1;
+    while (end >= start && (str[end] == ' ' || str[end] == '\t'))
+    {
+        end--;
+    }
+
+    int newLen = 0;
+    for (int i = start; i <= end; i++)
+    {
+        str[newLen] = str[i];
+        newLen++;
+    }
+    str[newLen] = '\0';
+}
+
+bool hasWhitespace(char str[])
+{
+    int len = (int)strlen(str);
+    for (int i = 0; i < len; i++)
+    {
+        if (str[i] == ' ' || str[i] == '\t')
+        {
+            return true;
+        }
+    }
+    return false;
+}
+
+void readValidString(char dest[], int maxLen, bool allowInternalSpaces, int promptId)
+{
+    char buffer[256];
+    bool isInvalid;
+
+    do
+    {
+        if (promptId == 1)
+        {
+            printf("Enter class code: ");
+        }
+        else
+        {
+            printf("Enter subject name: ");
+        }
+
+        if (fgets(buffer, (int)sizeof(buffer), stdin) == NULL)
+        {
+            dest[0] = '\0';
+            return;
+        }
+
+        int len = (int)strlen(buffer);
+        bool isBufferOverflow = (len == (int)sizeof(buffer) - 1 && buffer[len - 1] != '\n');
+        if (isBufferOverflow)
+        {
+            clearInputBuffer();
+        }
+        else if (len > 0 && buffer[len - 1] == '\n')
+        {
+            buffer[len - 1] = '\0';
+            len--;
+        }
+
+        if (len > 0 && buffer[len - 1] == '\r')
+        {
+            buffer[len - 1] = '\0';
+        }
+
+        trimWhitespace(buffer);
+        int trimmedLen = (int)strlen(buffer);
+
+        bool isLengthValid = (trimmedLen >= 1 && trimmedLen <= maxLen);
+        bool isSpaceValid = allowInternalSpaces || !hasWhitespace(buffer);
+        isInvalid = isBufferOverflow || !isLengthValid || !isSpaceValid;
+
+        if (isInvalid)
+        {
+            printf("Error: not valid, please retry.\n");
+        }
+    } while (isInvalid);
+
+    strcpy(dest, buffer);
+}
+
+void printGradebook(char classCodes[][20], char subjectNames[][100], int numTests[], float grades[][10], float finalAvg[], int numSubjects)
 {
     printf("\n=== Multi-Subject Gradebook ===\n");
     for (int i = 0; i < numSubjects; i++)
     {
-        printf("Subject %d | Grades: ", i + 1);
+        printf("Subject %d | Class Code: %s | Subject Name: %s | Grades: ", i + 1, classCodes[i], subjectNames[i]);
         printGrades(grades[i], numTests[i]);
         printf(" | Avg: %.1f\n", finalAvg[i]);
     }
@@ -387,7 +488,8 @@ void printSemesterGpa(int semesters[], int credits[], float finalSum[], int numT
 int main(void)
 {
     int numSubjects = readValidInput(1, 10, 10);
-
+    char classCodes[10][20];
+    char subjectNames[10][100];
     int credits[10];
     int semesters[10];
     int d[10];
@@ -406,6 +508,9 @@ int main(void)
     {
         printf("\n--- Subject %d ---\n", i + 1);
 
+        clearInputBuffer();
+        readValidString(classCodes[i], 19, false, 1);
+        readValidString(subjectNames[i], 99, true, 2);
         credits[i] = readValidInput(0, 20, 1);
         semesters[i] = readValidInput(1, 2147483647, 2); // 2147483647 is the largest value for an 'int', which also means its value is greater than 0.
         d[i] = readValidInput(1, 3, 3);
@@ -442,6 +547,7 @@ int main(void)
             foundCount++;
             totalCredits += credits[i];
 
+            printf("Class Code: %s | Subject Name: %s\n", classCodes[i], subjectNames[i]);
             printf("\n--- Subject %d ---\n", i + 1);
             printf("Your subject's credits currently: %d\n", credits[i]);
             printf("Current semester: %d\n", semesters[i]);
@@ -470,8 +576,8 @@ int main(void)
     }
     printf("Total credits for semester %d: %d\n", searchS, totalCredits);
 
-    printGradebook(numTests, grades, finalAvg, numSubjects);
-
+    printGradebook(classCodes, subjectNames, numTests, grades, finalAvg, numSubjects);
+    
     printSemesterGpa(semesters, credits, finalSum, numTests, numSubjects, searchS);
     
     return 0;
