@@ -39,6 +39,51 @@
 
 ## 3. Versions
 
+### v0.12.0
+
+#### 1. Requirements: RC010
+- Tôi muốn tính GPA của một học kỳ, trong đó mỗi môn được tính theo tín chỉ của chính môn đó.
+
+#### 2. Clarification
+- Focus / Scope:
+  - Record and display the class code and full subject name for each subject using strings and 2D character arrays (arrays of strings).
+  - Support subject names containing internal spaces, trim leading/trailing spaces, and ensure neither class code nor subject name is left empty.
+  - Store the new string arrays in parallel with existing Stage 2 arrays (`credits`, `semesters`, `finalSum`, `numTests`) for `num_subjects` subjects, and display them alongside existing outputs in RC007 (subject list) and RC008 (grade table).
+- Input:
+  - Existing data from previous requirements: Number of subjects (`num_subjects`, integer, range [1; 10]).
+  - Array `class_codes` (2D array of characters / array of strings, size `[10][20]`) storing each subject's class code (non-empty string, max 19 characters + 1 null terminator `'\0'`, guaranteed to contain no internal spaces, e.g., `"IT3011"`, `"152345"`).
+  - Array `subject_names` (2D array of characters / array of strings, size `[10][100]`) storing each subject's full name, including internal spaces (non-empty string, max 99 characters + 1 null terminator `'\0'`).
+- Output:
+  - Display each recorded subject's class code (`class_codes[i]`) and full subject name (`subject_names[i]`) completely, e.g., `"Class Code: IT3011 | Subject Name: Data Structures"`.
+  - When displaying the semester subject list (RC007) and the grade table/summary (RC008), include `class_codes[i]` and `subject_names[i]` for each subject alongside its credits, grades, sum, and average.
+- Business rules:
+  - Trimming rule: Leading and trailing whitespace characters (spaces/tabs) are trimmed from both `class_codes[i]` and `subject_names[i]` before validation and storage. Internal spaces within `subject_names[i]` are preserved.
+  - Non-empty rule: After trimming, both `class_codes[i]` and `subject_names[i]` must have length >= 1.
+  - Class code format rule: After trimming, `class_codes[i]` must not contain any space characters between its characters (matching standard university class code format).
+  - Display integration rule: In both the subject list (RC007) and grade table (RC008), each subject `i` is identified and printed with its corresponding `class_codes[i]` and `subject_names[i]`.
+- Edge cases:
+  - Empty input (pressing Enter immediately):
+    - Input: `class_codes[i] = ""` or `subject_names[i] = ""` (length == 0).
+    - Expected Response: Display `"Error: not valid, please retry."` and ask to re-enter.
+  - Whitespace-only input:
+    - Input: `class_codes[i] = "   "` or `subject_names[i] = "   "`.
+    - Expected Response: After trimming, length becomes 0 -> Display `"Error: not valid, please retry."` and ask to re-enter.
+  - Leading/trailing spaces in valid input:
+    - Input: `subject_names[i] = "   Data Structures   "` or `class_codes[i] = "  IT3011  "`.
+    - Expected Response: Trim leading/trailing spaces and store `"Data Structures"` and `"IT3011"`.
+  - Internal spaces in class code:
+- Input: `class_codes[i] = "IT 3011"`.
+    - Expected Response: Display `"Error: not valid, please retry."` and ask to re-enter.
+  - Input exceeds maximum length:
+    - Input: `class_codes[i]` > 19 characters or `subject_names[i]` > 99 characters.
+    - Expected Response: Clear remaining characters in the input buffer to prevent buffer overflow, display `"Error: not valid, please retry."`, and ask to re-enter.
+- Out of scope:
+  - Collapsing multiple consecutive internal spaces inside `subject_names[i]` into a single space.
+  - Checking for duplicate class codes across subjects.
+  - Searching or filtering subjects by class code (handled in RC012).
+  - Storing letter grades / 4.0 scale (handled in RPM006) or teacher contact info (handled in RC011).
+  - Using Structs (Stage 4) or dynamic memory allocation (Stage 8).
+
 ### v0.11.0
 
 #### 1. Requirements: RC009
