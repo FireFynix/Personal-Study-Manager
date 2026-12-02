@@ -72,7 +72,7 @@
     - Input: `subject_names[i] = "   Data Structures   "` or `class_codes[i] = "  IT3011  "`.
     - Expected Response: Trim leading/trailing spaces and store `"Data Structures"` and `"IT3011"`.
   - Internal spaces in class code:
-- Input: `class_codes[i] = "IT 3011"`.
+    - Input: `class_codes[i] = "IT 3011"`.
     - Expected Response: Display `"Error: not valid, please retry."` and ask to re-enter.
   - Input exceeds maximum length:
     - Input: `class_codes[i]` > 19 characters or `subject_names[i]` > 99 characters.
