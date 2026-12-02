@@ -42,7 +42,7 @@
 ### v0.12.0
 
 #### 1. Requirements: RC010
-- Tôi muốn tính GPA của một học kỳ, trong đó mỗi môn được tính theo tín chỉ của chính môn đó.
+- Tôi muốn nhập mã lớp và tên môn. Tên môn có khoảng trắng vẫn được ghi đầy đủ; mã lớp và tên môn không được để trống.
 
 #### 2. Clarification
 - Focus / Scope:
