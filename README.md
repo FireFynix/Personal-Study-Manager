@@ -39,6 +39,61 @@
 
 ## 3. Versions
 
+### v0.13.0
+
+#### 1. Requirements: RPM006
+- Mục tiêu: điểm chữ (từ A+ đến F) được lưu đúng, và từ điểm chữ học viên có thể suy ra điểm hệ 4 tương ứng.
+
+#### 2. Clarification
+- Focus / Scope:
+  - Derive and store each subject's letter grade (from `"A+"` to `"F"`) as a string in a 2D character array (`letter_grades`) parallel to existing subject arrays (`class_codes`, `subject_names`, `credits`, `semesters`, `finalSum`, `numTests`).
+  - Derive each subject's corresponding 4.0-scale grade point (`gpa_4`) directly from its stored letter grade string.
+- Input:
+  - No new user inputs from the keyboard.
+  - Existing data from previous requirements (for `num_subjects` subjects, range [1; 10]):
+    - Array `finalSum` (1D array of real numbers, size 10) and `numTests` (1D array of integers, size 10, range [1; 10]) to obtain each subject's 10-scale average score (`avg_10`).
+    - Existing string arrays from RC010: `class_codes[10][20]` and `subject_names[10][100]`.
+- Output:
+  - Stored array `letter_grades` (2D array of characters / array of strings, size `[10][3]`, max 2 characters such as `"A+"` + 1 null terminator `'\0'`).
+  - For each subject `i`, display its stored letter grade (`letter_grades[i]`) and the derived 4.0-scale grade point (`gpa_4`, real number, range [0.0; 4.0], precision of 1 digit after the decimal point), e.g., `"Letter Grade: B+ | 4.0 Scale: 3.5"`.
+- Business rules:
+  - For each subject `i` from `0` to `num_subjects - 1`:
+    - Calculate the 10-scale subject average `avg_10 = finalSum[i] / numTests[i]`, rounded to 1 decimal place using the round half up rule (consistent with the displayed per-subject average in RC007/RC008 so the letter grade matches the displayed score).
+    - Convert `avg_10` to a letter grade string and store it into `letter_grades[i]`:
+      - `9.0 <= avg_10 <= 10.0` -> `"A+"`
+      - `8.5 <= avg_10 < 9.0` -> `"A"`
+      - `8.0 <= avg_10 < 8.5` -> `"B+"`
+      - `7.0 <= avg_10 < 8.0` -> `"B"`
+      - `6.5 <= avg_10 < 7.0` -> `"C+"`
+      - `5.5 <= avg_10 < 6.5` -> `"C"`
+      - `5.0 <= avg_10 < 5.5` -> `"D+"`
+      - `4.0 <= avg_10 < 5.0` -> `"D"`
+      - `0.0 <= avg_10 < 4.0` -> `"F"`
+    - Derive `gpa_4` by comparing the stored string `letter_grades[i]` (using `strcmp`), not directly from `avg_10`:
+      - `"A+"` -> `4.0`
+      - `"A"` -> `4.0`
+      - `"B+"` -> `3.5`
+      - `"B"` -> `3.0`
+      - `"C+"` -> `2.5`
+      - `"C"` -> `2.0`
+      - `"D+"` -> `1.5`
+      - `"D"` -> `1.0`
+      - `"F"` -> `0.0`
+- Edge cases:
+  - 2-character letter grades (`"A+"`, `"B+"`, `"C+"`, `"D+"`):
+    - Input: `avg_10 = 9.2` (maps to `"A+"`).
+    - Expected Response: `letter_grades[i]` has size `3` (`char[3]`) to store `'A'`, `'+'`, and `'\0'` safely without buffer overflow; derived `gpa_4` is `4.0`.
+  - Exact boundary scores (including rounded-up boundary):
+    - Input: `avg_10 = 4.0` (or exact `3.95` rounded half up to `4.0`) -> Expected Response: Stored as `"D"`, derived `gpa_4 = 1.0`.
+    - Input: `avg_10 = 3.9` -> Expected Response: Stored as `"F"`, derived `gpa_4 = 0.0`.
+  - Unrecognized letter grade string (defensive check in the 4.0-scale lookup function):
+- Input: A string outside `{"A+", "A", "B+", "B", "C+", "C", "D+", "D", "F"}`.
+    - Expected Response: Return `-1.0` to indicate an invalid letter grade instead of an undefined value.
+- Out of scope:
+  - Calculating semester GPA on the 4.0 scale (only per-subject letter grade and 4.0-scale grade point).
+  - Manually inputting letter grades directly from the keyboard.
+  - Using Structs (Stage 4) or dynamic memory allocation (Stage 8).
+
 ### v0.12.0
 
 #### 1. Requirements: RC010
