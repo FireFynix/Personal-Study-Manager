@@ -1,6 +1,7 @@
 #include <stdio.h>
 #include <stdbool.h>
 #include <string.h>
+#include <limits.h>
 
 #define MAX_SUBJECTS 10
 #define MIN_SUBJECTS 1
@@ -18,11 +19,12 @@
 #define MIN_CREDITS 0
 #define MAX_CREDITS 20
 #define MIN_SEMESTER 1
-#define MAX_SEMESTER 2147483647
+#define MAX_SEMESTER INT_MAX
 #define MIN_SESSIONS 0
 #define MAX_SESSIONS 30
 #define MIN_GRADE 0.0f
 #define MAX_GRADE 10.0f
+#define ZERO_ABSENT_RATE 0.0f
 
 #define MIN_HOUR 0
 #define MAX_HOUR 23
@@ -289,7 +291,7 @@ float calculateAbsentRate(int t, int a)
 {
     if (t == 0)
     {
-        return MIN_GRADE;
+        return ZERO_ABSENT_RATE;
     }
     return ((float)a / (float)t) * PERCENT_SCALE;
 }
