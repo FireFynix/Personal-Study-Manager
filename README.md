@@ -87,7 +87,7 @@
     - Input: `avg_10 = 4.0` (or exact `3.95` rounded half up to `4.0`) -> Expected Response: Stored as `"D"`, derived `gpa_4 = 1.0`.
     - Input: `avg_10 = 3.9` -> Expected Response: Stored as `"F"`, derived `gpa_4 = 0.0`.
   - Unrecognized letter grade string (defensive check in the 4.0-scale lookup function):
-- Input: A string outside `{"A+", "A", "B+", "B", "C+", "C", "D+", "D", "F"}`.
+    - Input: A string outside `{"A+", "A", "B+", "B", "C+", "C", "D+", "D", "F"}`.
     - Expected Response: Return `-1.0` to indicate an invalid letter grade instead of an undefined value.
 - Out of scope:
   - Calculating semester GPA on the 4.0 scale (only per-subject letter grade and 4.0-scale grade point).
