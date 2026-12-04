@@ -16,6 +16,28 @@
 #define MAX_SUBJECT_NAME_LEN 99
 #define INPUT_BUFFER_SIZE 256
 
+#define LETTER_GRADE_SIZE 3
+
+#define MIN_GRADE_A_PLUS 9.0f
+#define MIN_GRADE_A 8.5f
+#define MIN_GRADE_B_PLUS 8.0f
+#define MIN_GRADE_B 7.0f
+#define MIN_GRADE_C_PLUS 6.5f
+#define MIN_GRADE_C 5.5f
+#define MIN_GRADE_D_PLUS 5.0f
+#define MIN_GRADE_D 4.0f
+
+#define GPA4_A_PLUS 4.0f
+#define GPA4_A 4.0f
+#define GPA4_B_PLUS 3.5f
+#define GPA4_B 3.0f
+#define GPA4_C_PLUS 2.5f
+#define GPA4_C 2.0f
+#define GPA4_D_PLUS 1.5f
+#define GPA4_D 1.0f
+#define GPA4_F 0.0f
+#define GPA4_INVALID (-1.0f)
+
 #define MIN_CREDITS 0
 #define MAX_CREDITS 20
 #define MIN_SEMESTER 1
@@ -119,9 +141,12 @@ void printGrades(float grades[], int numTests);
 void clearInputBuffer(void);
 void trimWhitespace(char str[]);
 bool hasWhitespace(char str[]);
+
 void readValidString(char dest[], int maxLen, bool allowInternalSpaces, int promptId);
-void printGradebook(char classCodes[][CLASS_CODE_SIZE], char subjectNames[][SUBJECT_NAME_SIZE], int numTests[], float grades[][MAX_TESTS], float finalAvg[], int numSubjects);
-void printSemesterGpa(int semesters[], int credits[], float finalSum[], int numTests[], int numSubjects, int searchS);
+void assignLetterGrade(char letterGrade[], float avg);
+float convertLetterToGpa4(const char letterGrade[]);
+void printGradebook(char classCodes[][CLASS_CODE_SIZE], char subjectNames[][SUBJECT_NAME_SIZE], int numTests[], float grades[][MAX_TESTS], float finalAvg[], char letterGrades[][LETTER_GRADE_SIZE], int numSubjects);
+void printSemesterGpa(int semesters[], int credits[], float finalSum[], int numTests[], int numSubjects, int searchS);  
 
 int main(void)
 {
@@ -138,7 +163,8 @@ int main(void)
     int numTests[MAX_SUBJECTS];
     float grades[MAX_SUBJECTS][MAX_TESTS];
     float finalSum[MAX_SUBJECTS];
-    float finalAvg[MAX_SUBJECTS];
+    float finalAvg[MAX_SUBJECTS];                        
+    char letterGrades[MAX_SUBJECTS][LETTER_GRADE_SIZE];
     int beginningDate[MAX_SUBJECTS];
     int endingDate[MAX_SUBJECTS];
 
@@ -165,6 +191,7 @@ int main(void)
 
         finalSum[i] = calculateSum(grades[i], numTests[i]);
         finalAvg[i] = calculateAvg(numTests[i], finalSum[i]);
+        assignLetterGrade(letterGrades[i], finalAvg[i]);
 
         long long periodData = readPeriod();
         beginningDate[i] = (int)(periodData / PERIOD_DATE_MULT);
@@ -200,7 +227,8 @@ int main(void)
             printf("Grades: ");
             printGrades(grades[i], numTests[i]);
             printf(" | Sum: %.1f, Avg: %.1f\n", finalSum[i], finalAvg[i]);
-
+            printf("Letter Grade: %s | 4.0 Scale: %.1f\n", letterGrades[i], convertLetterToGpa4(letterGrades[i]));
+            
             printf("Beginning time: ");
             printExactDate(beginningDate[i]);
             printf("Ending time: ");
@@ -214,7 +242,7 @@ int main(void)
     }
     printf("Total credits for semester %d: %d\n", searchS, totalCredits);
 
-    printGradebook(classCodes, subjectNames, numTests, grades, finalAvg, numSubjects);
+    printGradebook(classCodes, subjectNames, numTests, grades, finalAvg, letterGrades, numSubjects);
 
     printSemesterGpa(semesters, credits, finalSum, numTests, numSubjects, searchS);
 
@@ -657,14 +685,96 @@ void readValidString(char dest[], int maxLen, bool allowInternalSpaces, int prom
     strcpy(dest, buffer);
 }
 
-void printGradebook(char classCodes[][CLASS_CODE_SIZE], char subjectNames[][SUBJECT_NAME_SIZE], int numTests[], float grades[][MAX_TESTS], float finalAvg[], int numSubjects)
+void assignLetterGrade(char letterGrade[], float avg)
+{
+    if (avg >= MIN_GRADE_A_PLUS)
+    {
+        strcpy(letterGrade, "A+");
+    }
+    else if (avg >= MIN_GRADE_A)
+    {
+        strcpy(letterGrade, "A");
+    }
+    else if (avg >= MIN_GRADE_B_PLUS)
+    {
+        strcpy(letterGrade, "B+");
+    }
+    else if (avg >= MIN_GRADE_B)
+    {
+        strcpy(letterGrade, "B");
+    }
+    else if (avg >= MIN_GRADE_C_PLUS)
+    {
+        strcpy(letterGrade, "C+");
+    }
+    else if (avg >= MIN_GRADE_C)
+    {
+        strcpy(letterGrade, "C");
+    }
+    else if (avg >= MIN_GRADE_D_PLUS)
+    {
+        strcpy(letterGrade, "D+");
+    }
+    else if (avg >= MIN_GRADE_D)
+    {
+        strcpy(letterGrade, "D");
+    }
+    else
+    {
+        strcpy(letterGrade, "F");
+    }
+}
+
+float convertLetterToGpa4(const char letterGrade[])
+{
+    if (strcmp(letterGrade, "A+") == 0)
+    {
+        return GPA4_A_PLUS;
+    }
+    if (strcmp(letterGrade, "A") == 0)
+    {
+        return GPA4_A;
+    }
+    if (strcmp(letterGrade, "B+") == 0)
+    {
+        return GPA4_B_PLUS;
+    }
+    if (strcmp(letterGrade, "B") == 0)
+    {
+        return GPA4_B;
+    }
+    if (strcmp(letterGrade, "C+") == 0)
+    {
+        return GPA4_C_PLUS;
+    }
+    if (strcmp(letterGrade, "C") == 0)
+    {
+        return GPA4_C;
+    }
+    if (strcmp(letterGrade, "D+") == 0)
+    {
+        return GPA4_D_PLUS;
+    }
+    if (strcmp(letterGrade, "D") == 0)
+    {
+        return GPA4_D;
+    }
+    if (strcmp(letterGrade, "F") == 0)
+    {
+        return GPA4_F;
+    }
+    return GPA4_INVALID;
+}
+
+void printGradebook(char classCodes[][CLASS_CODE_SIZE], char subjectNames[][SUBJECT_NAME_SIZE], int numTests[], float grades[][MAX_TESTS], float finalAvg[], char letterGrades[][LETTER_GRADE_SIZE], int numSubjects)
 {
     printf("\n=== Multi-Subject Gradebook ===\n");
     for (int i = 0; i < numSubjects; i++)
     {
+        float gpa4 = convertLetterToGpa4(letterGrades[i]);
         printf("Subject %d | Class Code: %s | Subject Name: %s | Grades: ", i + 1, classCodes[i], subjectNames[i]);
         printGrades(grades[i], numTests[i]);
-        printf(" | Avg: %.1f\n", finalAvg[i]);
+        printf(" | Avg: %.1f | Letter Grade: %s | 4.0 Scale: %.1f\n", finalAvg[i], letterGrades[i], gpa4);
     }
 }
 
