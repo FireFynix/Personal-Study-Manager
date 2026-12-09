@@ -2,6 +2,7 @@
 #include <stdbool.h>
 #include <string.h>
 #include <limits.h>
+#include <ctype.h>
 
 #define MAX_SUBJECTS 10
 #define MIN_SUBJECTS 1
@@ -909,7 +910,7 @@ bool isValidEmail(const char email[])
 
     for (int i = 0; i < len; i++)
     {
-        if (email[i] == ' ' || email[i] == '\t')
+        if (isspace((unsigned char)email[i]))
         {
             return false;
         }
