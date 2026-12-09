@@ -39,6 +39,60 @@
 
 ## 3. Versions
 
+### v0.14.0
+
+#### 1. Requirements: RC011
+- Tôi muốn nhập tên, số điện thoại và email của giáo viên. Số điện thoại giữ đủ các chữ số, kể cả số 0 ở đầu; email phải có dạng hợp lệ cơ bản.
+
+#### 2. Clarification
+- Focus / Scope:
+  - Record and display each subject's teacher contact information: name, phone number, and email address.
+  - Store teacher information using parallel 2D character arrays (arrays of strings) alongside existing subject arrays (`credits`, `semesters`, `class_codes`, `subject_names`, `letter_grades`, etc.) for `num_subjects` subjects (range [1; 10]).
+  - Preserve all digits of the phone number, including leading zeros (`'0'`), by storing it as a string instead of an integer.
+  - Trim leading and trailing spaces from all inputs and validate that the teacher name, phone number, and email follow valid formats.
+- Input:
+  - Existing data from previous requirements: Number of subjects (`num_subjects`, integer, range [1; 10]).
+  - For each subject `i` (from `0` to `num_subjects - 1`), input 3 strings:
+    - Teacher name (`teacher_names[i]`): string (max length 50 characters + 1 null terminator `'\0'`, may contain internal spaces, must not be empty after trimming).
+    - Teacher phone number (`teacher_phones[i]`): string (exact length 10 digits + 1 null terminator `'\0'`, e.g., `"0912345678"`, digits `'0'`–`'9'` only, no internal spaces or special characters).
+    - Teacher email (`teacher_emails[i]`): string (max length 100 characters + 1 null terminator `'\0'`, no internal spaces, basic valid email format).
+- Output:
+  - Display the teacher's name, phone number (with leading zeros intact), and email address alongside each subject's information, e.g., `"Teacher: Nguyen Van A | Phone: 0912345678 | Email: nva@school.edu.vn"`.
+- Business rules:
+  - Data mapping: Store the teacher's info of subject `i` at row `i` of parallel 2D char arrays `teacher_names[10][51]`, `teacher_phones[10][11]` (exact 10 digits + 1 null terminator `'\0'`), and `teacher_emails[10][101]`.
+  - Input handling & trimming: Read each string into a temporary buffer, strip the trailing newline `'\n'`, and trim all leading and trailing spaces before validation and storage. Internal spaces are preserved in `teacher_names[i]`, but rejected in `teacher_phones[i]` and `teacher_emails[i]`.
+  - Teacher name validation: After trimming, length must be between 1 and 50 characters.
+  - Phone number validation:
+    - Stored as a string (`char` array) so leading `'0'` digits are never dropped.
+    - After trimming, length must be exactly 10 characters and every character must be a numeric digit (`'0'` to `'9'`), matching standard Vietnam phone format.
+  - Basic email validation (after trimming):
+    - Must not be empty, length must be <= 100 characters, and must not contain any whitespace characters.
+    - Must contain **exactly one** `'@'` character.
+    - Must have at least 1 character before `'@'` (local part).
+    - Must have at least one `'.'` character after `'@'` (domain part), with at least 1 character between `'@'` and `'.'`, and at least 1 character after the last `'.'` (cannot start or end with `'.'`).
+- Edge cases:
+  - Leading/trailing spaces in valid input:
+    - Input: `"  Nguyen Van A  "`, `" 0987654321 "`, `" nva@school.edu.vn "`
+    - Expected Response: Trim leading and trailing spaces before validation, then store and display `"Nguyen Van A"`, `"0987654321"`, and `"nva@school.edu.vn"`.
+  - Empty or whitespace-only teacher name:
+    - Input: `""` or `"   "`
+    - Expected Response: After trimming, length becomes 0 -> Display `"Error: Teacher name cannot be empty, please retry."` and prompt re-entry.
+  - Phone number starting with `'0'`:
+    - Input: `"0987654321"`
+    - Expected Response: Accept and display `"0987654321"` (leading `'0'` is preserved).
+  - Invalid phone number (contains letters/internal spaces or wrong length):
+    - Input: `"09876abc21"`, `"0912 345678"`, or `"09123"`
+    - Expected Response: Display `"Error: Invalid phone number, please retry."` and prompt re-entry.
+  - Invalid email format (missing `'@'`, multiple `'@'`, missing `'.'` after `'@'`, internal spaces, or empty local/domain part):
+    - Input: `"teacher.gmail.com"`, `"a@@b.com"`, `"a@b"`, `"@b.com"`, `"a @b.com"`, `"a@.com"`, `"a@b."`
+    - Expected Response: Display `"Error: Invalid email format, please retry."` and prompt re-entry.
+  - Input exceeds maximum length (after trimming):
+    - Input: `teacher_names[i]` > 50 characters, `teacher_phones[i]` != 10 characters, or `teacher_emails[i]` > 100 characters.
+    - Expected Response: Clear remaining characters in the input buffer if needed, display the corresponding error message, and prompt re-entry.
+- Out of scope:
+  - Grouping teacher information into a `Struct` (handled in Stage 4 / RPM008).
+  - Supporting international phone formats (e.g., `"+84..."`) or dashes/spaces inside phone numbers.
+
 ### v0.13.0
 
 #### 1. Requirements: RPM006

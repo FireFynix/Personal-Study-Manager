@@ -2,6 +2,7 @@
 #include <stdbool.h>
 #include <string.h>
 #include <limits.h>
+#include <ctype.h>
 
 #define MAX_SUBJECTS 10
 #define MIN_SUBJECTS 1
@@ -17,6 +18,20 @@
 #define INPUT_BUFFER_SIZE 256
 
 #define LETTER_GRADE_SIZE 3
+#define TEACHER_NAME_SIZE 51
+#define MAX_TEACHER_NAME_LEN 50
+#define TEACHER_PHONE_SIZE 11
+#define TEACHER_PHONE_LEN 10
+#define TEACHER_EMAIL_SIZE 101
+#define MAX_TEACHER_EMAIL_LEN 100
+
+#define MIN_STRING_LEN 1
+#define REQUIRED_AT_COUNT 1
+#define INDEX_NOT_FOUND (-1)
+
+#define READ_LINE_OK 0
+#define READ_LINE_OVERFLOW 1
+#define READ_LINE_EOF 2
 
 #define MIN_GRADE_A_PLUS 9.0f
 #define MIN_GRADE_A 8.5f
@@ -147,6 +162,13 @@ void assignLetterGrade(char letterGrade[], float avg);
 float convertLetterToGpa4(const char letterGrade[]);
 void printGradebook(char classCodes[][CLASS_CODE_SIZE], char subjectNames[][SUBJECT_NAME_SIZE], int numTests[], float grades[][MAX_TESTS], float finalAvg[], char letterGrades[][LETTER_GRADE_SIZE], int numSubjects);
 void printSemesterGpa(int semesters[], int credits[], float finalSum[], int numTests[], int numSubjects, int searchS);  
+int readTrimmedLine(char buffer[], int bufferSize);
+bool isValidPhoneNumber(const char phone[]);
+bool isValidEmail(const char email[]);
+void readTeacherName(char dest[]);
+void readTeacherPhone(char dest[]);
+void readTeacherEmail(char dest[]);
+void printTeacherInfo(const char name[], const char phone[], const char email[]);
 
 int main(void)
 {
@@ -167,7 +189,10 @@ int main(void)
     char letterGrades[MAX_SUBJECTS][LETTER_GRADE_SIZE];
     int beginningDate[MAX_SUBJECTS];
     int endingDate[MAX_SUBJECTS];
-
+    char teacherNames[MAX_SUBJECTS][TEACHER_NAME_SIZE];
+    char teacherPhones[MAX_SUBJECTS][TEACHER_PHONE_SIZE];
+    char teacherEmails[MAX_SUBJECTS][TEACHER_EMAIL_SIZE];
+    
     for (int i = 0; i < numSubjects; i++)
     {
         printf("\n--- Subject %d ---\n", i + 1);
@@ -175,6 +200,9 @@ int main(void)
         clearInputBuffer();
         readValidString(classCodes[i], MAX_CLASS_CODE_LEN, false, PROMPT_CLASS_CODE);
         readValidString(subjectNames[i], MAX_SUBJECT_NAME_LEN, true, PROMPT_SUBJECT_NAME);
+        readTeacherName(teacherNames[i]);
+        readTeacherPhone(teacherPhones[i]);
+        readTeacherEmail(teacherEmails[i]);
         credits[i] = readValidInput(MIN_CREDITS, MAX_CREDITS, PROMPT_CREDITS);
         semesters[i] = readValidInput(MIN_SEMESTER, MAX_SEMESTER, PROMPT_SEMESTER);
         d[i] = readValidInput(MIN_STUDY_DAYS, MAX_STUDY_DAYS, PROMPT_STUDY_DAYS);
@@ -214,6 +242,7 @@ int main(void)
 
             printf("\n--- Subject %d ---\n", i + 1);
             printf("Class Code: %s | Subject Name: %s\n", classCodes[i], subjectNames[i]);
+            printTeacherInfo(teacherNames[i], teacherPhones[i], teacherEmails[i]);
             printf("Your subject's credits currently: %d\n", credits[i]);
             printf("Current semester: %d\n", semesters[i]);
             printf("Number of studying days per week: %d\n", d[i]);
@@ -810,4 +839,204 @@ void printSemesterGpa(int semesters[], int credits[], float finalSum[], int numT
         long long gpa100 = (ROUND_DOUBLE_FACTOR * weightedSumScaled + denominator) / (ROUND_DOUBLE_FACTOR * denominator);
         printf("Semester %d GPA: %lld.%02lld\n", searchS, gpa100 / GPA_DECIMAL_BASE, gpa100 % GPA_DECIMAL_BASE);
     }
+}
+
+int readTrimmedLine(char buffer[], int bufferSize)
+{
+    if (fgets(buffer, bufferSize, stdin) == NULL)
+    {
+        buffer[0] = '\0';
+        return READ_LINE_EOF;
+    }
+
+    int len = (int)strlen(buffer);
+    bool isBufferOverflow = (len == bufferSize - 1 && buffer[len - 1] != '\n');
+    if (isBufferOverflow)
+    {
+        clearInputBuffer();
+        buffer[0] = '\0';
+        return READ_LINE_OVERFLOW;
+    }
+
+    if (len > 0 && buffer[len - 1] == '\n')
+    {
+        buffer[len - 1] = '\0';
+        len--;
+    }
+
+    if (len > 0 && buffer[len - 1] == '\r')
+    {
+        buffer[len - 1] = '\0';
+    }
+
+    trimWhitespace(buffer);
+    return READ_LINE_OK;
+}
+
+bool isValidPhoneNumber(const char phone[])
+{
+    int len = (int)strlen(phone);
+    if (len != TEACHER_PHONE_LEN)
+    {
+        return false;
+    }
+
+    for (int i = 0; i < len; i++)
+    {
+        if (phone[i] < '0' || phone[i] > '9')
+        {
+            return false;
+        }
+    }
+
+    return true;
+}
+
+bool isValidEmail(const char email[])
+{
+    int len = (int)strlen(email);
+    if (len < MIN_STRING_LEN || len > MAX_TEACHER_EMAIL_LEN)
+    {
+        return false;
+    }
+
+    if (email[0] == '.' || email[len - 1] == '.')
+    {
+        return false;
+    }
+
+    int atCount = 0;
+    int atIndex = INDEX_NOT_FOUND;
+
+    for (int i = 0; i < len; i++)
+    {
+        if (isspace((unsigned char)email[i]))
+        {
+            return false;
+        }
+        if (email[i] == '@')
+        {
+            atCount++;
+            atIndex = i;
+        }
+    }
+
+    if (atCount != REQUIRED_AT_COUNT || atIndex < MIN_STRING_LEN)
+    {
+        return false;
+    }
+
+    int firstDotAfterAt = INDEX_NOT_FOUND;
+    int lastDotAfterAt = INDEX_NOT_FOUND;
+
+    for (int i = atIndex + 1; i < len; i++)
+    {
+        if (email[i] == '.')
+        {
+            if (firstDotAfterAt == INDEX_NOT_FOUND)
+            {
+                firstDotAfterAt = i;
+            }
+            lastDotAfterAt = i;
+        }
+    }
+
+    if (firstDotAfterAt == INDEX_NOT_FOUND)
+    {
+        return false;
+    }
+
+    bool hasCharBetweenAtAndDot = (firstDotAfterAt > atIndex + 1);
+    bool hasCharAfterLastDot = (lastDotAfterAt < len - 1);
+    return hasCharBetweenAtAndDot && hasCharAfterLastDot;
+}
+
+void readTeacherName(char dest[])
+{
+    char buffer[INPUT_BUFFER_SIZE];
+    bool isInvalid;
+
+    do
+    {
+        printf("Enter teacher name: ");
+        int status = readTrimmedLine(buffer, (int)sizeof(buffer));
+        if (status == READ_LINE_EOF)
+        {
+            dest[0] = '\0';
+            return;
+        }
+
+        int len = (int)strlen(buffer);
+        if (status == READ_LINE_OVERFLOW || len > MAX_TEACHER_NAME_LEN)
+        {
+            printf("Error: Teacher name cannot exceed %d characters, please retry.\n", MAX_TEACHER_NAME_LEN);
+            isInvalid = true;
+        }
+        else if (len < MIN_STRING_LEN)
+        {
+            printf("Error: Teacher name cannot be empty, please retry.\n");
+            isInvalid = true;
+        }
+        else
+        {
+            isInvalid = false;
+        }
+    } while (isInvalid);
+
+    strcpy(dest, buffer);
+}
+
+void readTeacherPhone(char dest[])
+{
+    char buffer[INPUT_BUFFER_SIZE];
+    bool isInvalid;
+
+    do
+    {
+        printf("Enter teacher phone number: ");
+        int status = readTrimmedLine(buffer, (int)sizeof(buffer));
+        if (status == READ_LINE_EOF)
+        {
+            dest[0] = '\0';
+            return;
+        }
+
+        isInvalid = (status != READ_LINE_OK) || !isValidPhoneNumber(buffer);
+        if (isInvalid)
+        {
+            printf("Error: Invalid phone number, please retry.\n");
+        }
+    } while (isInvalid);
+
+    strcpy(dest, buffer);
+}
+
+void readTeacherEmail(char dest[])
+{
+    char buffer[INPUT_BUFFER_SIZE];
+    bool isInvalid;
+
+    do
+    {
+        printf("Enter teacher email: ");
+        int status = readTrimmedLine(buffer, (int)sizeof(buffer));
+        if (status == READ_LINE_EOF)
+        {
+            dest[0] = '\0';
+            return;
+        }
+
+        isInvalid = (status != READ_LINE_OK) || !isValidEmail(buffer);
+        if (isInvalid)
+        {
+            printf("Error: Invalid email format, please retry.\n");
+        }
+    } while (isInvalid);
+
+    strcpy(dest, buffer);
+}
+
+void printTeacherInfo(const char name[], const char phone[], const char email[])
+{
+    printf("Teacher: %s | Phone: %s | Email: %s\n", name, phone, email);
 }
