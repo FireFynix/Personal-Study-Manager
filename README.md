@@ -73,7 +73,7 @@
 - Edge cases:
   - Leading/trailing spaces in valid input:
     - Input: `"  Nguyen Van A  "`, `" 0987654321 "`, `" nva@school.edu.vn "`
-    - Expected Response: Trim leading and trailing spaces before validation, then store and display `"Nguyen Van A"`, `"0987654321"`, and `"nva@school.edu.vn"`.`"Nguyen Van A"`, `"0987654321"`, and `"nva@school.edu.vn"`.
+    - Expected Response: Trim leading and trailing spaces before validation, then store and display `"Nguyen Van A"`, `"0987654321"`, and `"nva@school.edu.vn"`.
   - Empty or whitespace-only teacher name:
     - Input: `""` or `"   "`
     - Expected Response: After trimming, length becomes 0 -> Display `"Error: Teacher name cannot be empty, please retry."` and prompt re-entry.
