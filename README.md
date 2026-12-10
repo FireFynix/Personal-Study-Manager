@@ -39,6 +39,73 @@
 
 ## 3. Versions
 
+### v0.15.0
+
+#### 1. Requirements: RC012
+- Tôi muốn tìm một môn theo mã lớp, và xem danh sách mã lớp kèm tên môn. Tên các thứ trong tuần hiển thị thống nhất ở mọi nơi.
+
+#### 2. Clarification
+- Focus / Scope:
+  - Display a summary list of all recorded subjects showing each subject's class code and subject name.
+  - Search for a subject by its class code (`search_code`) and display its complete stored information if found.
+  - Standardize weekday name display across the entire program using a single shared array of strings (`weekday_names`) instead of duplicated `if`/`switch` blocks.
+- Input:
+  - New keyboard input:
+    - Target class code to search (`search_code`) (string, length range [1; 19] characters after trimming, must not be empty or whitespace-only).
+  - Existing data reused from previous requirements (for `num_subjects` subjects, range [1; 10]):
+    - `class_codes[10][20]` and `subject_names[10][100]` (from RC010).
+    - `credits[10]`, `semesters[10]`, `d[10]`, `eT[10][3]`, `t[10]`, `a[10]`, `numTests[10]`, `grades[10][10]`, `finalSum[10]`, `begin_date[10]`, `end_date[10]` (from RC007–RC009).
+    - `letter_grades[10][3]` (from RPM006).
+    - `teacher_names[10][51]`, `teacher_phones[10][11]`, `teacher_emails[10][101]` (from RC011).
+- Output:
+  - Class code & subject name list for all `num_subjects` subjects, e.g., `"1. [IT101] - Introduction to Programming"`.
+  - Search result for `search_code`:
+    - If found: display all recorded details of the matching subject (class code, subject name, credits, semester, schedule with unified weekday names, attendance, grades/average/letter grade/4.0 scale, beginning/ending dates, and teacher information).
+    - If not found: display `"No subject found with class code: <search_code>."`.
+  - Unified weekday names (`"Monday"`, `"Tuesday"`, `"Wednesday"`, `"Thursday"`, `"Friday"`, `"Saturday"`, `"Sunday"`) displayed consistently in every schedule output across the program.
+- Business rules:
+  - Unified weekday mapping:
+    - Store the 7 weekday names in a single shared array of strings `weekday_names` (`"Monday"`, `"Tuesday"`, `"Wednesday"`, `"Thursday"`, `"Friday"`, `"Saturday"`, `"Sunday"`).
+    - For any valid weekday integer `w` in `[2; 8]`, always retrieve its display string via `weekday_names[w - 2]` inside a single shared helper function so all outputs (subject list, semester filter, search result) use the exact same format.
+  - Listing class codes and subject names:
+    - Traverse index `i` from `0` to `num_subjects - 1` and display `class_codes[i]` together with `subject_names[i]`.
+  - Searching by class code:
+    - Trim all leading and trailing spaces from `search_code` before validation and comparison (consistent with RC010 and RC011).
+    - Validate length of the trimmed `search_code` within `[1; 19]` characters:
+      - If empty (length `== 0`): display `"Error: Class code cannot be empty, please retry."` and prompt re-entry.
+      - If length `> 19`: display `"Error: Class code cannot exceed 19 characters, please retry."` and prompt re-entry.
+    - Initialize `found_count = 0` and traverse index `i` from `0` to `num_subjects - 1`, comparing `class_codes[i]` and the trimmed `search_code` using exact, case-sensitive string comparison (`strcmp(class_codes[i], search_code) == 0`).
+    - Determine the final result based on 2 mutually exclusive branches:
+      - Main branch (`found_count > 0`): Display full details for every matching subject.
+      - Sub-branch (`found_count == 0`): Display `"No subject found with class code: <search_code>."`.
+- Edge cases:
+  - Empty or whitespace-only search input:
+    - Input: `search_code = ""` or `"   "`.
+    - Expected Response: After trimming, length is 0 -> Display `"Error: Class code cannot be empty, please retry."` and prompt re-entry.
+  - Search input exceeding maximum length:
+    - Input: Trimmed `search_code` has 20 or more characters (e.g., `"ABCDEFGHIJ1234567890"`).
+    - Expected Response: Display `"Error: Class code cannot exceed 19 characters, please retry."` and prompt re-entry.
+  - Boundary valid lengths:
+    - Input: Trimmed `search_code` with length 1 (e.g., `"A"`) or length 19.
+    - Expected Response: Accepted as valid input and searched normally.
+  - Leading/trailing spaces in search input:
+    - Input: Stored class code is `"IT101"`, user searches `"  IT101  "`.
+    - Expected Response: Trim leading and trailing spaces to `"IT101"`, match the stored subject, and display its full details.
+  - Class code not found (`found_count == 0`):
+    - Input: `search_code = "CS999"` when no subject has that class code.
+    - Expected Response: Display `"No subject found with class code: CS999."`.
+  - Case sensitivity mismatch:
+    - Input: Stored class code is `"IT101"`, user searches `"it101"`.
+    - Expected Response: Treated as not matching (exact case-sensitive comparison) and displays `"No subject found with class code: it101."`.
+  - Boundary weekday values:
+    - Input: `w = 2` and `w = 8`.
+    - Expected Response: Map to `weekday_names[0]` (`"Monday"`) and `weekday_names[6]` (`"Sunday"`).
+- Out of scope:
+  - Case-insensitive search or partial/substring matching (e.g., searching `"IT"` to match `"IT101"`).
+  - Searching by subject name or teacher name.
+  - Sorting the class code list alphabetically.
+  - Using Structs (Stage 4), pointers (Stage 5–7), dynamic memory allocation (Stage 8), or File I/O (Stage 9).
+
 ### v0.14.0
 
 #### 1. Requirements: RC011
