@@ -71,13 +71,8 @@
 
 #define MIN_WEEKDAY 2
 #define MAX_WEEKDAY 8
-#define WEEKDAY_MONDAY 2
-#define WEEKDAY_TUESDAY 3
-#define WEEKDAY_WEDNESDAY 4
-#define WEEKDAY_THURSDAY 5
-#define WEEKDAY_FRIDAY 6
-#define WEEKDAY_SATURDAY 7
-#define WEEKDAY_SUNDAY 8
+#define WEEKDAY_COUNT 7
+#define WEEKDAY_NAME_SIZE 10
 
 #define MIN_YEAR 2026
 #define MAX_YEAR 2032
@@ -169,6 +164,30 @@ void readTeacherName(char dest[]);
 void readTeacherPhone(char dest[]);
 void readTeacherEmail(char dest[]);
 void printTeacherInfo(const char name[], const char phone[], const char email[]);
+void printClassCodeList(char classCodes[][CLASS_CODE_SIZE], char subjectNames[][SUBJECT_NAME_SIZE], int numSubjects);
+void readSearchClassCode(char dest[]);
+void searchSubjectByClassCode(
+    char classCodes[][CLASS_CODE_SIZE],
+    char subjectNames[][SUBJECT_NAME_SIZE],
+    char teacherNames[][TEACHER_NAME_SIZE],
+    char teacherPhones[][TEACHER_PHONE_SIZE],
+    char teacherEmails[][TEACHER_EMAIL_SIZE],
+    int credits[],
+    int semesters[],
+    int d[],
+    int eT[][MAX_STUDY_DAYS],
+    int t[],
+    int a[],
+    float r[],
+    int numTests[],
+    float grades[][MAX_TESTS],
+    float finalSum[],
+    float finalAvg[],
+    char letterGrades[][LETTER_GRADE_SIZE],
+    int beginningDate[],
+    int endingDate[],
+    int numSubjects,
+    const char searchCode[]);
 
 int main(void)
 {
@@ -275,6 +294,18 @@ int main(void)
 
     printSemesterGpa(semesters, credits, finalSum, numTests, numSubjects, searchS);
 
+    printClassCodeList(classCodes, subjectNames, numSubjects);
+
+    printf("\n");
+    clearInputBuffer();
+    char searchCode[CLASS_CODE_SIZE];
+    readSearchClassCode(searchCode);
+    searchSubjectByClassCode(
+        classCodes, subjectNames, teacherNames, teacherPhones, teacherEmails,
+        credits, semesters, d, eT, t, a, r,
+        numTests, grades, finalSum, finalAvg, letterGrades,
+        beginningDate, endingDate, numSubjects, searchCode);
+
     return 0;
 }
 
@@ -311,31 +342,19 @@ bool isTimeInvalid(int h1, int m1, int h2, int m2)
 
 void printWeekday(int w)
 {
-    switch (w)
+    const char weekdayNames[WEEKDAY_COUNT][WEEKDAY_NAME_SIZE] = {
+        "Monday",
+        "Tuesday",
+        "Wednesday",
+        "Thursday",
+        "Friday",
+        "Saturday",
+        "Sunday"
+    };
+
+    if (w >= MIN_WEEKDAY && w <= MAX_WEEKDAY)
     {
-        case WEEKDAY_MONDAY:
-            printf("Monday");
-            break;
-        case WEEKDAY_TUESDAY:
-            printf("Tuesday");
-            break;
-        case WEEKDAY_WEDNESDAY:
-            printf("Wednesday");
-            break;
-        case WEEKDAY_THURSDAY:
-            printf("Thursday");
-            break;
-        case WEEKDAY_FRIDAY:
-            printf("Friday");
-            break;
-        case WEEKDAY_SATURDAY:
-            printf("Saturday");
-            break;
-        case WEEKDAY_SUNDAY:
-            printf("Sunday");
-            break;
-        default:
-            break;
+        printf("%s", weekdayNames[w - MIN_WEEKDAY]);
     }
 }
 
@@ -1039,4 +1058,111 @@ void readTeacherEmail(char dest[])
 void printTeacherInfo(const char name[], const char phone[], const char email[])
 {
     printf("Teacher: %s | Phone: %s | Email: %s\n", name, phone, email);
+}
+
+void printClassCodeList(char classCodes[][CLASS_CODE_SIZE], char subjectNames[][SUBJECT_NAME_SIZE], int numSubjects)
+{
+    printf("\n=== Class Code & Subject Name List ===\n");
+    for (int i = 0; i < numSubjects; i++)
+    {
+        printf("%d. [%s] - %s\n", i + 1, classCodes[i], subjectNames[i]);
+    }
+}
+
+void readSearchClassCode(char dest[])
+{
+    char buffer[INPUT_BUFFER_SIZE];
+    bool isInvalid;
+
+    do
+    {
+        printf("Enter class code to search: ");
+        int status = readTrimmedLine(buffer, (int)sizeof(buffer));
+        if (status == READ_LINE_EOF)
+        {
+            dest[0] = '\0';
+            return;
+        }
+
+        int len = (int)strlen(buffer);
+        if (status == READ_LINE_OVERFLOW || len > MAX_CLASS_CODE_LEN)
+        {
+            printf("Error: Class code cannot exceed %d characters, please retry.\n", MAX_CLASS_CODE_LEN);
+            isInvalid = true;
+        }
+        else if (len < MIN_STRING_LEN)
+        {
+            printf("Error: Class code cannot be empty, please retry.\n");
+            isInvalid = true;
+        }
+        else
+        {
+            isInvalid = false;
+        }
+    } while (isInvalid);
+
+    strcpy(dest, buffer);
+}
+
+void searchSubjectByClassCode(
+    char classCodes[][CLASS_CODE_SIZE],
+    char subjectNames[][SUBJECT_NAME_SIZE],
+    char teacherNames[][TEACHER_NAME_SIZE],
+    char teacherPhones[][TEACHER_PHONE_SIZE],
+    char teacherEmails[][TEACHER_EMAIL_SIZE],
+    int credits[],
+    int semesters[],
+    int d[],
+    int eT[][MAX_STUDY_DAYS],
+    int t[],
+    int a[],
+    float r[],
+    int numTests[],
+    float grades[][MAX_TESTS],
+    float finalSum[],
+    float finalAvg[],
+    char letterGrades[][LETTER_GRADE_SIZE],
+    int beginningDate[],
+    int endingDate[],
+    int numSubjects,
+    const char searchCode[])
+{
+    int foundCount = 0;
+
+    printf("\n=== Search Result for Class Code: %s ===\n", searchCode);
+    for (int i = 0; i < numSubjects; i++)
+    {
+        if (strcmp(classCodes[i], searchCode) == 0)
+        {
+            foundCount++;
+
+            printf("\n--- Subject %d ---\n", i + 1);
+            printf("Class Code: %s | Subject Name: %s\n", classCodes[i], subjectNames[i]);
+            printTeacherInfo(teacherNames[i], teacherPhones[i], teacherEmails[i]);
+            printf("Your subject's credits currently: %d\n", credits[i]);
+            printf("Current semester: %d\n", semesters[i]);
+            printf("Number of studying days per week: %d\n", d[i]);
+
+            printf("Schedule: ");
+            printSchedule(eT[i], d[i]);
+            printf("\n");
+
+            printf("Total sessions: %d, Absent sessions: %d | Non - Attendance Rate: %.2f%%\n", t[i], a[i], r[i]);
+
+            printf("Grades: ");
+            printGrades(grades[i], numTests[i]);
+            printf(" | Sum: %.1f, Avg: %.1f\n", finalSum[i], finalAvg[i]);
+            printf("Letter Grade: %s | 4.0 Scale: %.1f\n", letterGrades[i], convertLetterToGpa4(letterGrades[i]));
+
+            printf("Beginning time: ");
+            printExactDate(beginningDate[i]);
+            printf("Ending time: ");
+            printExactDate(endingDate[i]);
+        }
+    }
+
+    if (foundCount == 0)
+    {
+        printf("No subject found with class code: %s.\n", searchCode);
+    }
 }
