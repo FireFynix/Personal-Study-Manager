@@ -39,6 +39,45 @@
 
 ## 3. Versions
 
+### v0.16.0
+
+#### 1. Requirements: RPM007
+- Thông tin ngày và thông tin buổi học được nhóm thành từng khối rõ ràng, để dễ đọc và dễ chuyển đi giữa các phần của chương trình.
+
+#### 2. Clarification
+- Focus / Scope:
+  - Refactor calendar date data and study session schedule data from RC012 into two dedicated structs (`Date` and `Session`) so they are self-contained, readable, and easy to pass/return between functions.
+  - Replace the encoded integer arrays (`begin_date[10]`, `end_date[10]`, `eT[10][3]`) with struct arrays (`begin_dates[10]`, `end_dates[10]`, `sessions[10][3]`).
+  - All other data, features, and behaviors remain unchanged from RC012.
+- Input:
+  - No new keyboard inputs; unchanged from RC012.
+  - Affected existing data (for `num_subjects` subjects):
+    - Beginning and ending dates (`day`, `month`, `year`) are now stored as `Date` structs instead of encoded integers.
+    - Study sessions (`weekday`, `start_hour`, `start_minute`, `end_hour`, `end_minute`) paired with `d[10]` are now stored as `Session` structs instead of encoded integers.
+  - All other existing inputs and arrays remain unchanged from RC012.
+- Output:
+  - Unchanged from RC012 in format and content; dates (`DD/MM/YYYY`) and schedules (`<weekday> HH:MM - HH:MM`) are read directly from `begin_dates[i]`, `end_dates[i]`, and `sessions[i][j]` without decoding integers.
+- Business rules:
+  - `Date` struct: groups `day`, `month`, and `year` (integers) into one block; stored in `Date begin_dates[10]` and `Date end_dates[10]`.
+  - `Session` struct: groups `weekday`, `start_hour`, `start_minute`, `end_hour`, and `end_minute` (integers) into one block; stored in `Session sessions[10][3]`.
+  - Function interface: date and session functions pass and return `Date` / `Session` structs (or struct arrays) directly without integer encoding/decoding formulas.
+  - Date comparison: chronological order (`begin_dates[i]` strictly earlier than `end_dates[i]`) is evaluated directly via the `year`, `month`, and `day` fields.
+  - All existing validation ranges, prompts, and error messages remain unchanged from RC012.
+- Edge cases:
+  - Chronological comparison across `Date` fields:
+    - Input: `begin_dates[i]` equal to or later than `end_dates[i]` (same year/month with `begin.day >= end.day`, or `begin.year > end.year`).
+    - Expected Response: Rejected with the exact same error message and re-prompt behavior as RC012.
+  - Leap-year boundary stored in `Date`:
+    - Input: `29/02/2028` (valid) vs. `29/02/2026` (invalid).
+    - Expected Response: Handled identically to RC012.
+  - Boundary session count and weekday stored in `Session`:
+    - Input: `d[i] = 1` or `d[i] = 3`; `weekday = 2` (`"Monday"`) and `weekday = 8` (`"Sunday"`); or `end_time <= start_time`.
+    - Expected Response: Stored and displayed cleanly via `sessions[i][j]`, identical to RC012.
+- Out of scope:
+  - Grouping teacher and attendance data into structs
+  - Merging all subject attributes into a single `Subject` struct.
+  - Changing any existing validation rules, prompts, or outputs.
+
 ### v0.15.0
 
 #### 1. Requirements: RC012
