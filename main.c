@@ -97,15 +97,6 @@
 #define ROUND_DOUBLE_FACTOR 2
 #define PERCENT_SCALE 100.0f
 #define ATTENDANCE_PACK_BASE 100
-#define SCHEDULE_WEEKDAY_MULT 100000000
-#define SCHEDULE_START_HOUR_MULT 1000000
-#define SCHEDULE_START_MIN_MULT 10000
-#define SCHEDULE_END_HOUR_MULT 100
-#define SCHEDULE_FIELD_MOD 100
-#define DATE_YEAR_MULT 10000
-#define DATE_MONTH_MULT 100
-#define DATE_FIELD_MOD 100
-#define PERIOD_DATE_MULT 100000000LL
 #define COMMON_TEST_MULTIPLE 2520
 #define GPA_SCALE_DIVISOR 10
 #define GPA_DECIMAL_BASE 100
@@ -129,24 +120,42 @@
 #define DAY_INDEX_FIRST 1
 #define DAY_INDEX_SECOND 2
 
+typedef struct
+{
+    int day;
+    int month;
+    int year;
+} Date;
+
+typedef struct
+{
+    int weekday;
+    int startHour;
+    int startMinute;
+    int endHour;
+    int endMinute;
+} Session;
+
 float calculateSum(float grades[], int n);
 float calculateAvg(int n, float sum);
-bool isTimeInvalid(int h1, int m1, int h2, int m2);
+bool isTimeInvalid(Session session);
 void printWeekday(int w);
 bool isSessionInvalid(int t, int a);
 float calculateAbsentRate(int t, int a);
 int readValidInput(int min, int max, int promptId);
 int readAttendance(void);
-int readExactSchedule(int weekday);
-void printDecodedSchedule(int eT);
-void readSchedule(int eT[], int d);
-void printSchedule(int eT[], int d);
-bool isDateInvalid(int d, int m, int y);
-bool isPeriodInvalid(int beginDate, int endDate);
-int readExactDate(int promptId);
+
+Session readExactSchedule(int dayIndex);
+void printSession(Session session);
+void readSchedule(Session sessions[], int d);
+void printSchedule(const Session sessions[], int d);
+bool isDateInvalid(Date date);
+bool isPeriodInvalid(Date beginDate, Date endDate);
+Date readExactDate(int promptId);
 void readGrades(float grades[], int n);
-long long readPeriod(void);
-void printExactDate(int dateVal);
+void readPeriod(Date beginDates[], Date endDates[], int index);
+void printExactDate(Date date);
+
 void printGrades(float grades[], int numTests);
 void clearInputBuffer(void);
 void trimWhitespace(char str[]);
@@ -175,7 +184,7 @@ void searchSubjectByClassCode(
     int credits[],
     int semesters[],
     int d[],
-    int eT[][MAX_STUDY_DAYS],
+    Session sessions[][MAX_STUDY_DAYS],
     int t[],
     int a[],
     float r[],
@@ -184,8 +193,8 @@ void searchSubjectByClassCode(
     float finalSum[],
     float finalAvg[],
     char letterGrades[][LETTER_GRADE_SIZE],
-    int beginningDate[],
-    int endingDate[],
+    Date beginDates[],
+    Date endDates[],
     int numSubjects,
     const char searchCode[]);
 
@@ -197,7 +206,7 @@ int main(void)
     int credits[MAX_SUBJECTS];
     int semesters[MAX_SUBJECTS];
     int d[MAX_SUBJECTS];
-    int eT[MAX_SUBJECTS][MAX_STUDY_DAYS];
+    Session sessions[MAX_SUBJECTS][MAX_STUDY_DAYS];
     int t[MAX_SUBJECTS];
     int a[MAX_SUBJECTS];
     float r[MAX_SUBJECTS];
@@ -206,8 +215,8 @@ int main(void)
     float finalSum[MAX_SUBJECTS];
     float finalAvg[MAX_SUBJECTS];                        
     char letterGrades[MAX_SUBJECTS][LETTER_GRADE_SIZE];
-    int beginningDate[MAX_SUBJECTS];
-    int endingDate[MAX_SUBJECTS];
+    Date beginDates[MAX_SUBJECTS];
+    Date endDates[MAX_SUBJECTS];
     char teacherNames[MAX_SUBJECTS][TEACHER_NAME_SIZE];
     char teacherPhones[MAX_SUBJECTS][TEACHER_PHONE_SIZE];
     char teacherEmails[MAX_SUBJECTS][TEACHER_EMAIL_SIZE];
@@ -226,7 +235,7 @@ int main(void)
         semesters[i] = readValidInput(MIN_SEMESTER, MAX_SEMESTER, PROMPT_SEMESTER);
         d[i] = readValidInput(MIN_STUDY_DAYS, MAX_STUDY_DAYS, PROMPT_STUDY_DAYS);
 
-        readSchedule(eT[i], d[i]);
+        readSchedule(sessions[i], d[i]);
 
         int attendanceData = readAttendance();
         t[i] = attendanceData / ATTENDANCE_PACK_BASE;
@@ -240,9 +249,7 @@ int main(void)
         finalAvg[i] = calculateAvg(numTests[i], finalSum[i]);
         assignLetterGrade(letterGrades[i], finalAvg[i]);
 
-        long long periodData = readPeriod();
-        beginningDate[i] = (int)(periodData / PERIOD_DATE_MULT);
-        endingDate[i] = (int)(periodData % PERIOD_DATE_MULT);
+        readPeriod(beginDates, endDates, i);
     }
 
     printf("\n");
@@ -267,7 +274,7 @@ int main(void)
             printf("Number of studying days per week: %d\n", d[i]);
 
             printf("Schedule: ");
-            printSchedule(eT[i], d[i]);
+            printSchedule(sessions[i], d[i]);
             printf("\n");
 
             printf("Total sessions: %d, Absent sessions: %d | Non - Attendance Rate: %.2f%%\n", t[i], a[i], r[i]);
@@ -278,9 +285,9 @@ int main(void)
             printf("Letter Grade: %s | 4.0 Scale: %.1f\n", letterGrades[i], convertLetterToGpa4(letterGrades[i]));
             
             printf("Beginning time: ");
-            printExactDate(beginningDate[i]);
+            printExactDate(beginDates[i]);
             printf("Ending time: ");
-            printExactDate(endingDate[i]);
+            printExactDate(endDates[i]);
         }
     }
 
@@ -302,9 +309,9 @@ int main(void)
     readSearchClassCode(searchCode);
     searchSubjectByClassCode(
         classCodes, subjectNames, teacherNames, teacherPhones, teacherEmails,
-        credits, semesters, d, eT, t, a, r,
+        credits, semesters, d, sessions, t, a, r,
         numTests, grades, finalSum, finalAvg, letterGrades,
-        beginningDate, endingDate, numSubjects, searchCode);
+        beginDates, endDates, numSubjects, searchCode);
 
     return 0;
 }
@@ -330,13 +337,13 @@ float calculateAvg(int n, float sum)
     return (float)avg10 / GRADE_SCALE;
 }
 
-bool isTimeInvalid(int h1, int m1, int h2, int m2)
+bool isTimeInvalid(Session session)
 {
-    bool isStartHourValid   = h1 >= MIN_HOUR && h1 <= MAX_HOUR;
-    bool isEndHourValid     = h2 >= MIN_HOUR && h2 <= MAX_HOUR;
-    bool isStartMinuteValid = m1 >= MIN_MINUTE && m1 <= MAX_MINUTE;
-    bool isEndMinuteValid   = m2 >= MIN_MINUTE && m2 <= MAX_MINUTE;
-    bool isEndAfterStart    = (h2 * MINUTES_PER_HOUR + m2) > (h1 * MINUTES_PER_HOUR + m1);
+    bool isStartHourValid   = session.startHour >= MIN_HOUR && session.startHour <= MAX_HOUR;
+    bool isEndHourValid     = session.endHour >= MIN_HOUR && session.endHour <= MAX_HOUR;
+    bool isStartMinuteValid = session.startMinute >= MIN_MINUTE && session.startMinute <= MAX_MINUTE;
+    bool isEndMinuteValid   = session.endMinute >= MIN_MINUTE && session.endMinute <= MAX_MINUTE;
+    bool isEndAfterStart    = (session.endHour * MINUTES_PER_HOUR + session.endMinute) > (session.startHour * MINUTES_PER_HOUR + session.startMinute);
     return !(isStartHourValid && isEndHourValid && isStartMinuteValid && isEndMinuteValid && isEndAfterStart);
 }
 
@@ -461,53 +468,47 @@ int readAttendance(void)
     return (t * ATTENDANCE_PACK_BASE + a);
 }
 
-int readExactSchedule(int weekday)
+Session readExactSchedule(int dayIndex)
 {
-    int promptId = (weekday == DAY_INDEX_FIRST) ? PROMPT_WEEKDAY_DAY1 : ((weekday == DAY_INDEX_SECOND) ? PROMPT_WEEKDAY_DAY2 : PROMPT_WEEKDAY_DAY3);
-    int w = readValidInput(MIN_WEEKDAY, MAX_WEEKDAY, promptId);
+    Session session;
+    int promptId = (dayIndex == DAY_INDEX_FIRST) ? PROMPT_WEEKDAY_DAY1 : ((dayIndex == DAY_INDEX_SECOND) ? PROMPT_WEEKDAY_DAY2 : PROMPT_WEEKDAY_DAY3);
+    session.weekday = readValidInput(MIN_WEEKDAY, MAX_WEEKDAY, promptId);
 
-    int h1, m1, h2, m2;
     bool isInvalidTime;
 
     do
     {
         printf("Enter start time (h1, m1) and end time (h2, m2): ");
-        scanf("%d %d %d %d", &h1, &m1, &h2, &m2);
-        isInvalidTime = isTimeInvalid(h1, m1, h2, m2);
+        scanf("%d %d %d %d", &session.startHour, &session.startMinute, &session.endHour, &session.endMinute);
+        isInvalidTime = isTimeInvalid(session);
         if (isInvalidTime)
         {
             printf("Error: not valid, please retry.\n");
         }
     } while (isInvalidTime);
 
-    return (w * SCHEDULE_WEEKDAY_MULT + h1 * SCHEDULE_START_HOUR_MULT + m1 * SCHEDULE_START_MIN_MULT + h2 * SCHEDULE_END_HOUR_MULT + m2);
+    return session;
 }
 
-void printDecodedSchedule(int eT)
+void printSession(Session session)
 {
-    int m2 = eT % SCHEDULE_FIELD_MOD;
-    int h2 = (eT / SCHEDULE_END_HOUR_MULT) % SCHEDULE_FIELD_MOD;
-    int m1 = (eT / SCHEDULE_START_MIN_MULT) % SCHEDULE_FIELD_MOD;
-    int h1 = (eT / SCHEDULE_START_HOUR_MULT) % SCHEDULE_FIELD_MOD;
-    int w  = eT / SCHEDULE_WEEKDAY_MULT;
-
-    printWeekday(w);
-    printf(" %02d:%02d - %02d:%02d", h1, m1, h2, m2);
+    printWeekday(session.weekday);
+    printf(" %02d:%02d - %02d:%02d", session.startHour, session.startMinute, session.endHour, session.endMinute);
 }
 
-void readSchedule(int eT[], int d)
+void readSchedule(Session sessions[], int d)
 {
     for (int i = 0; i < d; i++)
     {
-        eT[i] = readExactSchedule(i + 1);
+        sessions[i] = readExactSchedule(i + 1);
     }
 }
 
-void printSchedule(int eT[], int d)
+void printSchedule(const Session sessions[], int d)
 {
     for (int i = 0; i < d; i++)
     {
-        printDecodedSchedule(eT[i]);
+        printSession(sessions[i]);
         if (i < d - 1)
         {
             printf(", ");
@@ -515,33 +516,40 @@ void printSchedule(int eT[], int d)
     }
 }
 
-bool isDateInvalid(int d, int m, int y)
+bool isDateInvalid(Date date)
 {
-    if (y < MIN_YEAR || y > MAX_YEAR || m < MIN_MONTH || m > MAX_MONTH || d < MIN_DAY)
+    if (date.year < MIN_YEAR || date.year > MAX_YEAR || date.month < MIN_MONTH || date.month > MAX_MONTH || date.day < MIN_DAY)
     {
         return true;
     }
-    if (m == MONTH_APR || m == MONTH_JUN || m == MONTH_SEP || m == MONTH_NOV)
+    if (date.month == MONTH_APR || date.month == MONTH_JUN || date.month == MONTH_SEP || date.month == MONTH_NOV)
     {
-        return (d > MAX_DAY_SHORT_MONTH);
+        return (date.day > MAX_DAY_SHORT_MONTH);
     }
-    if (m == MONTH_FEB)
+    if (date.month == MONTH_FEB)
     {
-        bool isLeap = (y % LEAP_DIV_4 == 0 && y % LEAP_DIV_100 != 0) || (y % LEAP_DIV_400 == 0);
-        return (isLeap ? (d > MAX_DAY_FEB_LEAP) : (d > MAX_DAY_FEB_NORMAL));
+        bool isLeap = (date.year % LEAP_DIV_4 == 0 && date.year % LEAP_DIV_100 != 0) || (date.year % LEAP_DIV_400 == 0);
+        return (isLeap ? (date.day > MAX_DAY_FEB_LEAP) : (date.day > MAX_DAY_FEB_NORMAL));
     }
-    return (d > MAX_DAY_LONG_MONTH);
+    return (date.day > MAX_DAY_LONG_MONTH);
 }
 
-bool isPeriodInvalid(int beginDate, int endDate)
+bool isPeriodInvalid(Date beginDate, Date endDate)
 {
-    return (endDate <= beginDate);
+    if (endDate.year != beginDate.year)
+    {
+        return (endDate.year < beginDate.year);
+    }
+    if (endDate.month != beginDate.month)
+    {
+        return (endDate.month < beginDate.month);
+    }
+    return (endDate.day <= beginDate.day);
 }
 
-int readExactDate(int promptId)
+Date readExactDate(int promptId)
 {
-    int d, m, y;
-    int currentDate;
+    Date date;
     bool isInvDate;
 
     do
@@ -554,10 +562,9 @@ int readExactDate(int promptId)
         {
             printf("Enter ending date (DD MM YYYY): ");
         }
-        scanf("%d %d %d", &d, &m, &y);
+        scanf("%d %d %d", &date.day, &date.month, &date.year);
 
-        isInvDate = isDateInvalid(d, m, y);
-        currentDate = y * DATE_YEAR_MULT + m * DATE_MONTH_MULT + d;
+        isInvDate = isDateInvalid(date);
 
         if (isInvDate)
         {
@@ -565,7 +572,7 @@ int readExactDate(int promptId)
         }
     } while (isInvDate);
 
-    return currentDate;
+    return date;
 }
 
 void readGrades(float grades[], int n)
@@ -591,9 +598,10 @@ void readGrades(float grades[], int n)
     }
 }
 
-long long readPeriod(void)
+void readPeriod(Date beginDates[], Date endDates[], int index)
 {
-    int beginDate, endDate;
+    Date beginDate;
+    Date endDate;
     bool isPeriodInv;
 
     do
@@ -609,16 +617,13 @@ long long readPeriod(void)
         }
     } while (isPeriodInv);
 
-    return ((long long)beginDate * PERIOD_DATE_MULT + endDate);
+    beginDates[index] = beginDate;
+    endDates[index] = endDate;
 }
 
-void printExactDate(int dateVal)
+void printExactDate(Date date)
 {
-    int y = dateVal / DATE_YEAR_MULT;
-    int m = (dateVal / DATE_MONTH_MULT) % DATE_FIELD_MOD;
-    int d = dateVal % DATE_FIELD_MOD;
-
-    printf("%02d/%02d/%04d\n", d, m, y);
+    printf("%02d/%02d/%04d\n", date.day, date.month, date.year);
 }
 
 void printGrades(float grades[], int numTests)
@@ -1113,7 +1118,7 @@ void searchSubjectByClassCode(
     int credits[],
     int semesters[],
     int d[],
-    int eT[][MAX_STUDY_DAYS],
+    Session sessions[][MAX_STUDY_DAYS],
     int t[],
     int a[],
     float r[],
@@ -1122,8 +1127,8 @@ void searchSubjectByClassCode(
     float finalSum[],
     float finalAvg[],
     char letterGrades[][LETTER_GRADE_SIZE],
-    int beginningDate[],
-    int endingDate[],
+    Date beginDates[],
+    Date endDates[],
     int numSubjects,
     const char searchCode[])
 {
@@ -1144,7 +1149,7 @@ void searchSubjectByClassCode(
             printf("Number of studying days per week: %d\n", d[i]);
 
             printf("Schedule: ");
-            printSchedule(eT[i], d[i]);
+            printSchedule(sessions[i], d[i]);
             printf("\n");
 
             printf("Total sessions: %d, Absent sessions: %d | Non - Attendance Rate: %.2f%%\n", t[i], a[i], r[i]);
@@ -1155,9 +1160,9 @@ void searchSubjectByClassCode(
             printf("Letter Grade: %s | 4.0 Scale: %.1f\n", letterGrades[i], convertLetterToGpa4(letterGrades[i]));
 
             printf("Beginning time: ");
-            printExactDate(beginningDate[i]);
+            printExactDate(beginDates[i]);
             printf("Ending time: ");
-            printExactDate(endingDate[i]);
+            printExactDate(endDates[i]);
         }
     }
 
