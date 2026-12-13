@@ -39,6 +39,44 @@
 
 ## 3. Versions
 
+### v0.17.0
+
+#### 1. Requirements: RPM008
+- Thông tin giáo viên và thông tin chuyên cần được nhóm thành từng khối riêng.
+
+#### 2. Clarification
+- Focus / Scope:
+  - Refactor teacher contact data and attendance data from RPM007 into two dedicated structs (`Teacher` and `Attendance`) so each domain is grouped into its own block.
+  - Replace the separate parallel arrays (`teacher_names[10][51]`, `teacher_phones[10][11]`, `teacher_emails[10][101]`, `t[10]`, `a[10]`) with struct arrays (`teachers[10]` and `attendances[10]`).
+  - All other data, features, and behaviors remain unchanged from RPM007.
+- Input:
+  - No new keyboard inputs; unchanged from RPM007.
+  - Affected existing data (for `num_subjects` subjects):
+    - Teacher fields (`name`, `phone`, `email`) are now stored in `Teacher teachers[10]` instead of 3 separate string arrays.
+    - Attendance fields (`total_sessions`, `absent_sessions`) are now stored in `Attendance attendances[10]` instead of `t[10]` and `a[10]`.
+  - All other existing inputs and arrays remain unchanged from RPM007.
+- Output:
+  - Unchanged from RPM007 in format and content; teacher details and attendance summary (including derived non-attendance rate `r`, precision of 2 digits after the decimal point, unit: `%`) are read directly from `teachers[i]` and `attendances[i]`.
+- Business rules:
+  - `Teacher` struct: groups `name`, `phone`, and `email` (strings) into one block; stored in `Teacher teachers[10]`.
+  - `Attendance` struct: groups `total_sessions` and `absent_sessions` (integers) into one block; stored in `Attendance attendances[10]`.
+  - Function interface: teacher and attendance functions pass and return `Teacher` / `Attendance` structs (or struct arrays) instead of passing individual fields separately.
+  - Derived non-attendance rate: calculated directly from `Attendance` (`total_sessions`, `absent_sessions`) using the exact same formula as RPM007 (`0.00%` when `total_sessions == 0`).
+  - All existing teacher/attendance validation rules, trimming rules, prompts, and error messages remain unchanged from RPM007.
+- Edge cases:
+  - Phone number starting with `'0'` stored in `Teacher`:
+    - Input: `"0987654321"`.
+    - Expected Response: Stored intact in `teachers[i].phone` and displayed identically to RPM007.
+  - Zero total sessions stored in `Attendance` (division by zero prevention):
+    - Input: `total_sessions = 0`, `absent_sessions = 0`.
+    - Expected Response: Display non-attendance rate as `0.00%`, identical to RPM007.
+  - Invalid teacher or attendance inputs:
+    - Input: Invalid `name`/`phone`/`email`, or `absent_sessions > total_sessions`.
+    - Expected Response: Trigger the exact same error messages and re-prompts as RPM007.
+- Out of scope:
+  - Updating attendance by marking an individual session as present or absent via a menu
+  - Using pointers to structs, dynamic memory allocation, or File I/O
+
 ### v0.16.0
 
 #### 1. Requirements: RPM007

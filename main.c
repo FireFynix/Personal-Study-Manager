@@ -96,7 +96,6 @@
 #define ROUND_HALF_OFFSET 0.5f
 #define ROUND_DOUBLE_FACTOR 2
 #define PERCENT_SCALE 100.0f
-#define ATTENDANCE_PACK_BASE 100
 #define COMMON_TEST_MULTIPLE 2520
 #define GPA_SCALE_DIVISOR 10
 #define GPA_DECIMAL_BASE 100
@@ -136,14 +135,28 @@ typedef struct
     int endMinute;
 } Session;
 
+typedef struct
+{
+    char name[TEACHER_NAME_SIZE];
+    char phone[TEACHER_PHONE_SIZE];
+    char email[TEACHER_EMAIL_SIZE];
+} Teacher;
+
+typedef struct
+{
+    int totalSessions;
+    int absentSessions;
+} Attendance;
+
 float calculateSum(float grades[], int n);
 float calculateAvg(int n, float sum);
 bool isTimeInvalid(Session session);
 void printWeekday(int w);
-bool isSessionInvalid(int t, int a);
-float calculateAbsentRate(int t, int a);
+bool isAttendanceInvalid(Attendance attendance);
+float calculateAbsentRate(Attendance attendance);
 int readValidInput(int min, int max, int promptId);
-int readAttendance(void);
+Attendance readAttendance(void);
+void printAttendanceInfo(Attendance attendance);
 
 Session readExactSchedule(int dayIndex);
 void printSession(Session session);
@@ -172,22 +185,19 @@ bool isValidEmail(const char email[]);
 void readTeacherName(char dest[]);
 void readTeacherPhone(char dest[]);
 void readTeacherEmail(char dest[]);
-void printTeacherInfo(const char name[], const char phone[], const char email[]);
+Teacher readTeacher(void);
+void printTeacherInfo(Teacher teacher);
 void printClassCodeList(char classCodes[][CLASS_CODE_SIZE], char subjectNames[][SUBJECT_NAME_SIZE], int numSubjects);
 void readSearchClassCode(char dest[]);
 void searchSubjectByClassCode(
     char classCodes[][CLASS_CODE_SIZE],
     char subjectNames[][SUBJECT_NAME_SIZE],
-    char teacherNames[][TEACHER_NAME_SIZE],
-    char teacherPhones[][TEACHER_PHONE_SIZE],
-    char teacherEmails[][TEACHER_EMAIL_SIZE],
+    Teacher teachers[],
     int credits[],
     int semesters[],
     int d[],
     Session sessions[][MAX_STUDY_DAYS],
-    int t[],
-    int a[],
-    float r[],
+    Attendance attendances[],
     int numTests[],
     float grades[][MAX_TESTS],
     float finalSum[],
@@ -207,9 +217,7 @@ int main(void)
     int semesters[MAX_SUBJECTS];
     int d[MAX_SUBJECTS];
     Session sessions[MAX_SUBJECTS][MAX_STUDY_DAYS];
-    int t[MAX_SUBJECTS];
-    int a[MAX_SUBJECTS];
-    float r[MAX_SUBJECTS];
+    Attendance attendances[MAX_SUBJECTS];
     int numTests[MAX_SUBJECTS];
     float grades[MAX_SUBJECTS][MAX_TESTS];
     float finalSum[MAX_SUBJECTS];
@@ -217,9 +225,7 @@ int main(void)
     char letterGrades[MAX_SUBJECTS][LETTER_GRADE_SIZE];
     Date beginDates[MAX_SUBJECTS];
     Date endDates[MAX_SUBJECTS];
-    char teacherNames[MAX_SUBJECTS][TEACHER_NAME_SIZE];
-    char teacherPhones[MAX_SUBJECTS][TEACHER_PHONE_SIZE];
-    char teacherEmails[MAX_SUBJECTS][TEACHER_EMAIL_SIZE];
+    Teacher teachers[MAX_SUBJECTS];
     
     for (int i = 0; i < numSubjects; i++)
     {
@@ -228,19 +234,14 @@ int main(void)
         clearInputBuffer();
         readValidString(classCodes[i], MAX_CLASS_CODE_LEN, false, PROMPT_CLASS_CODE);
         readValidString(subjectNames[i], MAX_SUBJECT_NAME_LEN, true, PROMPT_SUBJECT_NAME);
-        readTeacherName(teacherNames[i]);
-        readTeacherPhone(teacherPhones[i]);
-        readTeacherEmail(teacherEmails[i]);
+        teachers[i] = readTeacher();
         credits[i] = readValidInput(MIN_CREDITS, MAX_CREDITS, PROMPT_CREDITS);
         semesters[i] = readValidInput(MIN_SEMESTER, MAX_SEMESTER, PROMPT_SEMESTER);
         d[i] = readValidInput(MIN_STUDY_DAYS, MAX_STUDY_DAYS, PROMPT_STUDY_DAYS);
 
         readSchedule(sessions[i], d[i]);
 
-        int attendanceData = readAttendance();
-        t[i] = attendanceData / ATTENDANCE_PACK_BASE;
-        a[i] = attendanceData % ATTENDANCE_PACK_BASE;
-        r[i] = calculateAbsentRate(t[i], a[i]);
+        attendances[i] = readAttendance();
 
         numTests[i] = readValidInput(MIN_TESTS, MAX_TESTS, PROMPT_NUM_TESTS);
         readGrades(grades[i], numTests[i]);
@@ -268,7 +269,7 @@ int main(void)
 
             printf("\n--- Subject %d ---\n", i + 1);
             printf("Class Code: %s | Subject Name: %s\n", classCodes[i], subjectNames[i]);
-            printTeacherInfo(teacherNames[i], teacherPhones[i], teacherEmails[i]);
+            printTeacherInfo(teachers[i]);
             printf("Your subject's credits currently: %d\n", credits[i]);
             printf("Current semester: %d\n", semesters[i]);
             printf("Number of studying days per week: %d\n", d[i]);
@@ -277,7 +278,7 @@ int main(void)
             printSchedule(sessions[i], d[i]);
             printf("\n");
 
-            printf("Total sessions: %d, Absent sessions: %d | Non - Attendance Rate: %.2f%%\n", t[i], a[i], r[i]);
+            printAttendanceInfo(attendances[i]);
 
             printf("Grades: ");
             printGrades(grades[i], numTests[i]);
@@ -308,8 +309,8 @@ int main(void)
     char searchCode[CLASS_CODE_SIZE];
     readSearchClassCode(searchCode);
     searchSubjectByClassCode(
-        classCodes, subjectNames, teacherNames, teacherPhones, teacherEmails,
-        credits, semesters, d, sessions, t, a, r,
+        classCodes, subjectNames, teachers,
+        credits, semesters, d, sessions, attendances,
         numTests, grades, finalSum, finalAvg, letterGrades,
         beginDates, endDates, numSubjects, searchCode);
 
@@ -365,18 +366,20 @@ void printWeekday(int w)
     }
 }
 
-bool isSessionInvalid(int t, int a)
+bool isAttendanceInvalid(Attendance attendance)
 {
-    return !((t >= MIN_SESSIONS && t <= MAX_SESSIONS) && (a >= MIN_SESSIONS && a <= MAX_SESSIONS) && (t - a >= MIN_SESSIONS));
+    return !((attendance.totalSessions >= MIN_SESSIONS && attendance.totalSessions <= MAX_SESSIONS)
+        && (attendance.absentSessions >= MIN_SESSIONS && attendance.absentSessions <= MAX_SESSIONS)
+        && (attendance.totalSessions - attendance.absentSessions >= MIN_SESSIONS));
 }
 
-float calculateAbsentRate(int t, int a)
+float calculateAbsentRate(Attendance attendance)
 {
-    if (t == 0)
+    if (attendance.totalSessions == MIN_SESSIONS)
     {
         return ZERO_ABSENT_RATE;
     }
-    return ((float)a / (float)t) * PERCENT_SCALE;
+    return ((float)attendance.absentSessions / (float)attendance.totalSessions) * PERCENT_SCALE;
 }
 
 int readValidInput(int min, int max, int promptId)
@@ -449,23 +452,29 @@ int readValidInput(int min, int max, int promptId)
     return (int)val;
 }
 
-int readAttendance(void)
+Attendance readAttendance(void)
 {
-    int t, a;
-    bool isTAInvalid;
+    Attendance attendance;
+    bool isInvalid;
     do
     {
-        t = readValidInput(MIN_SESSIONS, MAX_SESSIONS, PROMPT_TOTAL_SESSIONS);
-        a = readValidInput(MIN_SESSIONS, MAX_SESSIONS, PROMPT_ABSENT_SESSIONS);
+        attendance.totalSessions = readValidInput(MIN_SESSIONS, MAX_SESSIONS, PROMPT_TOTAL_SESSIONS);
+        attendance.absentSessions = readValidInput(MIN_SESSIONS, MAX_SESSIONS, PROMPT_ABSENT_SESSIONS);
 
-        isTAInvalid = isSessionInvalid(t, a);
-        if (isTAInvalid)
+        isInvalid = isAttendanceInvalid(attendance);
+        if (isInvalid)
         {
             printf("Error: Not valid, retry.\n");
         }
-    } while (isTAInvalid);
+    } while (isInvalid);
 
-    return (t * ATTENDANCE_PACK_BASE + a);
+    return attendance;
+}
+
+void printAttendanceInfo(Attendance attendance)
+{
+    float absentRate = calculateAbsentRate(attendance);
+    printf("Total sessions: %d, Absent sessions: %d | Non - Attendance Rate: %.2f%%\n", attendance.totalSessions, attendance.absentSessions, absentRate);
 }
 
 Session readExactSchedule(int dayIndex)
@@ -1060,9 +1069,18 @@ void readTeacherEmail(char dest[])
     strcpy(dest, buffer);
 }
 
-void printTeacherInfo(const char name[], const char phone[], const char email[])
+Teacher readTeacher(void)
 {
-    printf("Teacher: %s | Phone: %s | Email: %s\n", name, phone, email);
+    Teacher teacher;
+    readTeacherName(teacher.name);
+    readTeacherPhone(teacher.phone);
+    readTeacherEmail(teacher.email);
+    return teacher;
+}
+
+void printTeacherInfo(Teacher teacher)
+{
+    printf("Teacher: %s | Phone: %s | Email: %s\n", teacher.name, teacher.phone, teacher.email);
 }
 
 void printClassCodeList(char classCodes[][CLASS_CODE_SIZE], char subjectNames[][SUBJECT_NAME_SIZE], int numSubjects)
@@ -1112,16 +1130,12 @@ void readSearchClassCode(char dest[])
 void searchSubjectByClassCode(
     char classCodes[][CLASS_CODE_SIZE],
     char subjectNames[][SUBJECT_NAME_SIZE],
-    char teacherNames[][TEACHER_NAME_SIZE],
-    char teacherPhones[][TEACHER_PHONE_SIZE],
-    char teacherEmails[][TEACHER_EMAIL_SIZE],
+    Teacher teachers[],
     int credits[],
     int semesters[],
     int d[],
     Session sessions[][MAX_STUDY_DAYS],
-    int t[],
-    int a[],
-    float r[],
+    Attendance attendances[],
     int numTests[],
     float grades[][MAX_TESTS],
     float finalSum[],
@@ -1143,7 +1157,7 @@ void searchSubjectByClassCode(
 
             printf("\n--- Subject %d ---\n", i + 1);
             printf("Class Code: %s | Subject Name: %s\n", classCodes[i], subjectNames[i]);
-            printTeacherInfo(teacherNames[i], teacherPhones[i], teacherEmails[i]);
+            printTeacherInfo(teachers[i]);
             printf("Your subject's credits currently: %d\n", credits[i]);
             printf("Current semester: %d\n", semesters[i]);
             printf("Number of studying days per week: %d\n", d[i]);
@@ -1152,7 +1166,7 @@ void searchSubjectByClassCode(
             printSchedule(sessions[i], d[i]);
             printf("\n");
 
-            printf("Total sessions: %d, Absent sessions: %d | Non - Attendance Rate: %.2f%%\n", t[i], a[i], r[i]);
+            printAttendanceInfo(attendances[i]);
 
             printf("Grades: ");
             printGrades(grades[i], numTests[i]);
