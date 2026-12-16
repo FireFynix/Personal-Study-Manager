@@ -148,6 +148,24 @@ typedef struct
     int absentSessions;
 } Attendance;
 
+typedef struct
+{
+    char classCode[CLASS_CODE_SIZE];
+    char subjectName[SUBJECT_NAME_SIZE];
+    int credits;
+    int semester;
+    int numSessions;
+    Session sessions[MAX_STUDY_DAYS];
+    Date beginDate;
+    Date endDate;
+    Teacher teacher;
+    Attendance attendance;
+    int numTests;
+    float grades[MAX_TESTS];
+    float finalSum;
+    char letterGrade[LETTER_GRADE_SIZE];
+} Subject;
+
 float calculateSum(float grades[], int n);
 float calculateAvg(int n, float sum);
 bool isTimeInvalid(Session session);
@@ -166,10 +184,9 @@ bool isDateInvalid(Date date);
 bool isPeriodInvalid(Date beginDate, Date endDate);
 Date readExactDate(int promptId);
 void readGrades(float grades[], int n);
-void readPeriod(Date beginDates[], Date endDates[], int index);
+void printGrades(const float grades[], int numTests);
 void printExactDate(Date date);
 
-void printGrades(float grades[], int numTests);
 void clearInputBuffer(void);
 void trimWhitespace(char str[]);
 bool hasWhitespace(char str[]);
@@ -177,8 +194,8 @@ bool hasWhitespace(char str[]);
 void readValidString(char dest[], int maxLen, bool allowInternalSpaces, int promptId);
 void assignLetterGrade(char letterGrade[], float avg);
 float convertLetterToGpa4(const char letterGrade[]);
-void printGradebook(char classCodes[][CLASS_CODE_SIZE], char subjectNames[][SUBJECT_NAME_SIZE], int numTests[], float grades[][MAX_TESTS], float finalAvg[], char letterGrades[][LETTER_GRADE_SIZE], int numSubjects);
-void printSemesterGpa(int semesters[], int credits[], float finalSum[], int numTests[], int numSubjects, int searchS);  
+void printGradebook(const Subject subjects[], int numSubjects);
+void printSemesterGpa(const Subject subjects[], int numSubjects, int searchS);
 int readTrimmedLine(char buffer[], int bufferSize);
 bool isValidPhoneNumber(const char phone[]);
 bool isValidEmail(const char email[]);
@@ -187,70 +204,23 @@ void readTeacherPhone(char dest[]);
 void readTeacherEmail(char dest[]);
 Teacher readTeacher(void);
 void printTeacherInfo(Teacher teacher);
-void printClassCodeList(char classCodes[][CLASS_CODE_SIZE], char subjectNames[][SUBJECT_NAME_SIZE], int numSubjects);
+void printClassCodeList(const Subject subjects[], int numSubjects);
 void readSearchClassCode(char dest[]);
-void searchSubjectByClassCode(
-    char classCodes[][CLASS_CODE_SIZE],
-    char subjectNames[][SUBJECT_NAME_SIZE],
-    Teacher teachers[],
-    int credits[],
-    int semesters[],
-    int d[],
-    Session sessions[][MAX_STUDY_DAYS],
-    Attendance attendances[],
-    int numTests[],
-    float grades[][MAX_TESTS],
-    float finalSum[],
-    float finalAvg[],
-    char letterGrades[][LETTER_GRADE_SIZE],
-    Date beginDates[],
-    Date endDates[],
-    int numSubjects,
-    const char searchCode[]);
+Subject readSubject(void);
+void printSubjectInfo(Subject subject, int subjectIndex);
+void searchSubjectByClassCode(const Subject subjects[], int numSubjects, const char searchCode[]);
 
 int main(void)
 {
     int numSubjects = readValidInput(MIN_SUBJECTS, MAX_SUBJECTS, PROMPT_NUM_SUBJECTS);
-    char classCodes[MAX_SUBJECTS][CLASS_CODE_SIZE];
-    char subjectNames[MAX_SUBJECTS][SUBJECT_NAME_SIZE];
-    int credits[MAX_SUBJECTS];
-    int semesters[MAX_SUBJECTS];
-    int d[MAX_SUBJECTS];
-    Session sessions[MAX_SUBJECTS][MAX_STUDY_DAYS];
-    Attendance attendances[MAX_SUBJECTS];
-    int numTests[MAX_SUBJECTS];
-    float grades[MAX_SUBJECTS][MAX_TESTS];
-    float finalSum[MAX_SUBJECTS];
-    float finalAvg[MAX_SUBJECTS];                        
-    char letterGrades[MAX_SUBJECTS][LETTER_GRADE_SIZE];
-    Date beginDates[MAX_SUBJECTS];
-    Date endDates[MAX_SUBJECTS];
-    Teacher teachers[MAX_SUBJECTS];
-    
+    Subject subjects[MAX_SUBJECTS];
+
     for (int i = 0; i < numSubjects; i++)
     {
         printf("\n--- Subject %d ---\n", i + 1);
 
         clearInputBuffer();
-        readValidString(classCodes[i], MAX_CLASS_CODE_LEN, false, PROMPT_CLASS_CODE);
-        readValidString(subjectNames[i], MAX_SUBJECT_NAME_LEN, true, PROMPT_SUBJECT_NAME);
-        teachers[i] = readTeacher();
-        credits[i] = readValidInput(MIN_CREDITS, MAX_CREDITS, PROMPT_CREDITS);
-        semesters[i] = readValidInput(MIN_SEMESTER, MAX_SEMESTER, PROMPT_SEMESTER);
-        d[i] = readValidInput(MIN_STUDY_DAYS, MAX_STUDY_DAYS, PROMPT_STUDY_DAYS);
-
-        readSchedule(sessions[i], d[i]);
-
-        attendances[i] = readAttendance();
-
-        numTests[i] = readValidInput(MIN_TESTS, MAX_TESTS, PROMPT_NUM_TESTS);
-        readGrades(grades[i], numTests[i]);
-
-        finalSum[i] = calculateSum(grades[i], numTests[i]);
-        finalAvg[i] = calculateAvg(numTests[i], finalSum[i]);
-        assignLetterGrade(letterGrades[i], finalAvg[i]);
-
-        readPeriod(beginDates, endDates, i);
+        subjects[i] = readSubject();
     }
 
     printf("\n");
@@ -262,33 +232,11 @@ int main(void)
     printf("\n=== Subjects in Semester %d ===\n", searchS);
     for (int i = 0; i < numSubjects; i++)
     {
-        if (semesters[i] == searchS)
+        if (subjects[i].semester == searchS)
         {
             foundCount++;
-            totalCredits += credits[i];
-
-            printf("\n--- Subject %d ---\n", i + 1);
-            printf("Class Code: %s | Subject Name: %s\n", classCodes[i], subjectNames[i]);
-            printTeacherInfo(teachers[i]);
-            printf("Your subject's credits currently: %d\n", credits[i]);
-            printf("Current semester: %d\n", semesters[i]);
-            printf("Number of studying days per week: %d\n", d[i]);
-
-            printf("Schedule: ");
-            printSchedule(sessions[i], d[i]);
-            printf("\n");
-
-            printAttendanceInfo(attendances[i]);
-
-            printf("Grades: ");
-            printGrades(grades[i], numTests[i]);
-            printf(" | Sum: %.1f, Avg: %.1f\n", finalSum[i], finalAvg[i]);
-            printf("Letter Grade: %s | 4.0 Scale: %.1f\n", letterGrades[i], convertLetterToGpa4(letterGrades[i]));
-            
-            printf("Beginning time: ");
-            printExactDate(beginDates[i]);
-            printf("Ending time: ");
-            printExactDate(endDates[i]);
+            totalCredits += subjects[i].credits;
+            printSubjectInfo(subjects[i], i);
         }
     }
 
@@ -298,21 +246,17 @@ int main(void)
     }
     printf("Total credits for semester %d: %d\n", searchS, totalCredits);
 
-    printGradebook(classCodes, subjectNames, numTests, grades, finalAvg, letterGrades, numSubjects);
+    printGradebook(subjects, numSubjects);
 
-    printSemesterGpa(semesters, credits, finalSum, numTests, numSubjects, searchS);
+    printSemesterGpa(subjects, numSubjects, searchS);
 
-    printClassCodeList(classCodes, subjectNames, numSubjects);
+    printClassCodeList(subjects, numSubjects);
 
     printf("\n");
     clearInputBuffer();
     char searchCode[CLASS_CODE_SIZE];
     readSearchClassCode(searchCode);
-    searchSubjectByClassCode(
-        classCodes, subjectNames, teachers,
-        credits, semesters, d, sessions, attendances,
-        numTests, grades, finalSum, finalAvg, letterGrades,
-        beginDates, endDates, numSubjects, searchCode);
+    searchSubjectByClassCode(subjects, numSubjects, searchCode);
 
     return 0;
 }
@@ -607,27 +551,70 @@ void readGrades(float grades[], int n)
     }
 }
 
-void readPeriod(Date beginDates[], Date endDates[], int index)
+Subject readSubject(void)
 {
-    Date beginDate;
-    Date endDate;
-    bool isPeriodInv;
+    Subject subject;
 
+    readValidString(subject.classCode, MAX_CLASS_CODE_LEN, false, PROMPT_CLASS_CODE);
+    readValidString(subject.subjectName, MAX_SUBJECT_NAME_LEN, true, PROMPT_SUBJECT_NAME);
+    subject.teacher = readTeacher();
+    subject.credits = readValidInput(MIN_CREDITS, MAX_CREDITS, PROMPT_CREDITS);
+    subject.semester = readValidInput(MIN_SEMESTER, MAX_SEMESTER, PROMPT_SEMESTER);
+    subject.numSessions = readValidInput(MIN_STUDY_DAYS, MAX_STUDY_DAYS, PROMPT_STUDY_DAYS);
+
+    readSchedule(subject.sessions, subject.numSessions);
+
+    subject.attendance = readAttendance();
+
+    subject.numTests = readValidInput(MIN_TESTS, MAX_TESTS, PROMPT_NUM_TESTS);
+    readGrades(subject.grades, subject.numTests);
+
+    subject.finalSum = calculateSum(subject.grades, subject.numTests);
+    float avg = calculateAvg(subject.numTests, subject.finalSum);
+    assignLetterGrade(subject.letterGrade, avg);
+
+    bool isPeriodInv;
     do
     {
-        beginDate = readExactDate(PROMPT_BEGIN_DATE);
-        endDate = readExactDate(PROMPT_END_DATE);
+        subject.beginDate = readExactDate(PROMPT_BEGIN_DATE);
+        subject.endDate = readExactDate(PROMPT_END_DATE);
 
-        isPeriodInv = isPeriodInvalid(beginDate, endDate);
-
+        isPeriodInv = isPeriodInvalid(subject.beginDate, subject.endDate);
         if (isPeriodInv)
         {
             printf("Error, not valid, please retry.\n");
         }
     } while (isPeriodInv);
 
-    beginDates[index] = beginDate;
-    endDates[index] = endDate;
+    return subject;
+}
+
+void printSubjectInfo(Subject subject, int subjectIndex)
+{
+    float avg = calculateAvg(subject.numTests, subject.finalSum);
+
+    printf("\n--- Subject %d ---\n", subjectIndex + 1);
+    printf("Class Code: %s | Subject Name: %s\n", subject.classCode, subject.subjectName);
+    printTeacherInfo(subject.teacher);
+    printf("Your subject's credits currently: %d\n", subject.credits);
+    printf("Current semester: %d\n", subject.semester);
+    printf("Number of studying days per week: %d\n", subject.numSessions);
+
+    printf("Schedule: ");
+    printSchedule(subject.sessions, subject.numSessions);
+    printf("\n");
+
+    printAttendanceInfo(subject.attendance);
+
+    printf("Grades: ");
+    printGrades(subject.grades, subject.numTests);
+    printf(" | Sum: %.1f, Avg: %.1f\n", subject.finalSum, avg);
+    printf("Letter Grade: %s | 4.0 Scale: %.1f\n", subject.letterGrade, convertLetterToGpa4(subject.letterGrade));
+
+    printf("Beginning time: ");
+    printExactDate(subject.beginDate);
+    printf("Ending time: ");
+    printExactDate(subject.endDate);
 }
 
 void printExactDate(Date date)
@@ -635,7 +622,7 @@ void printExactDate(Date date)
     printf("%02d/%02d/%04d\n", date.day, date.month, date.year);
 }
 
-void printGrades(float grades[], int numTests)
+void printGrades(const float grades[], int numTests)
 {
     for (int j = 0; j < numTests; j++)
     {
@@ -828,19 +815,20 @@ float convertLetterToGpa4(const char letterGrade[])
     return GPA4_INVALID;
 }
 
-void printGradebook(char classCodes[][CLASS_CODE_SIZE], char subjectNames[][SUBJECT_NAME_SIZE], int numTests[], float grades[][MAX_TESTS], float finalAvg[], char letterGrades[][LETTER_GRADE_SIZE], int numSubjects)
+void printGradebook(const Subject subjects[], int numSubjects)
 {
     printf("\n=== Multi-Subject Gradebook ===\n");
     for (int i = 0; i < numSubjects; i++)
     {
-        float gpa4 = convertLetterToGpa4(letterGrades[i]);
-        printf("Subject %d | Class Code: %s | Subject Name: %s | Grades: ", i + 1, classCodes[i], subjectNames[i]);
-        printGrades(grades[i], numTests[i]);
-        printf(" | Avg: %.1f | Letter Grade: %s | 4.0 Scale: %.1f\n", finalAvg[i], letterGrades[i], gpa4);
+        float avg = calculateAvg(subjects[i].numTests, subjects[i].finalSum);
+        float gpa4 = convertLetterToGpa4(subjects[i].letterGrade);
+        printf("Subject %d | Class Code: %s | Subject Name: %s | Grades: ", i + 1, subjects[i].classCode, subjects[i].subjectName);
+        printGrades(subjects[i].grades, subjects[i].numTests);
+        printf(" | Avg: %.1f | Letter Grade: %s | 4.0 Scale: %.1f\n", avg, subjects[i].letterGrade, gpa4);
     }
 }
 
-void printSemesterGpa(int semesters[], int credits[], float finalSum[], int numTests[], int numSubjects, int searchS)
+void printSemesterGpa(const Subject subjects[], int numSubjects, int searchS)
 {
     int foundSubjects = 0;
     int totalCredits = 0;
@@ -849,12 +837,12 @@ void printSemesterGpa(int semesters[], int credits[], float finalSum[], int numT
 
     for (int i = 0; i < numSubjects; i++)
     {
-        if (semesters[i] == searchS)
+        if (subjects[i].semester == searchS)
         {
-            long long sum10 = (long long)(finalSum[i] * GRADE_SCALE + ROUND_HALF_OFFSET);
+            long long sum10 = (long long)(subjects[i].finalSum * GRADE_SCALE + ROUND_HALF_OFFSET);
             foundSubjects++;
-            weightedSumScaled += sum10 * credits[i] * (COMMON_TEST_MULTIPLE / numTests[i]);
-            totalCredits += credits[i];
+            weightedSumScaled += sum10 * subjects[i].credits * (COMMON_TEST_MULTIPLE / subjects[i].numTests);
+            totalCredits += subjects[i].credits;
         }
     }
 
@@ -1083,12 +1071,12 @@ void printTeacherInfo(Teacher teacher)
     printf("Teacher: %s | Phone: %s | Email: %s\n", teacher.name, teacher.phone, teacher.email);
 }
 
-void printClassCodeList(char classCodes[][CLASS_CODE_SIZE], char subjectNames[][SUBJECT_NAME_SIZE], int numSubjects)
+void printClassCodeList(const Subject subjects[], int numSubjects)
 {
     printf("\n=== Class Code & Subject Name List ===\n");
     for (int i = 0; i < numSubjects; i++)
     {
-        printf("%d. [%s] - %s\n", i + 1, classCodes[i], subjectNames[i]);
+        printf("%d. [%s] - %s\n", i + 1, subjects[i].classCode, subjects[i].subjectName);
     }
 }
 
@@ -1127,56 +1115,17 @@ void readSearchClassCode(char dest[])
     strcpy(dest, buffer);
 }
 
-void searchSubjectByClassCode(
-    char classCodes[][CLASS_CODE_SIZE],
-    char subjectNames[][SUBJECT_NAME_SIZE],
-    Teacher teachers[],
-    int credits[],
-    int semesters[],
-    int d[],
-    Session sessions[][MAX_STUDY_DAYS],
-    Attendance attendances[],
-    int numTests[],
-    float grades[][MAX_TESTS],
-    float finalSum[],
-    float finalAvg[],
-    char letterGrades[][LETTER_GRADE_SIZE],
-    Date beginDates[],
-    Date endDates[],
-    int numSubjects,
-    const char searchCode[])
+void searchSubjectByClassCode(const Subject subjects[], int numSubjects, const char searchCode[])
 {
     int foundCount = 0;
 
     printf("\n=== Search Result for Class Code: %s ===\n", searchCode);
     for (int i = 0; i < numSubjects; i++)
     {
-        if (strcmp(classCodes[i], searchCode) == 0)
+        if (strcmp(subjects[i].classCode, searchCode) == 0)
         {
             foundCount++;
-
-            printf("\n--- Subject %d ---\n", i + 1);
-            printf("Class Code: %s | Subject Name: %s\n", classCodes[i], subjectNames[i]);
-            printTeacherInfo(teachers[i]);
-            printf("Your subject's credits currently: %d\n", credits[i]);
-            printf("Current semester: %d\n", semesters[i]);
-            printf("Number of studying days per week: %d\n", d[i]);
-
-            printf("Schedule: ");
-            printSchedule(sessions[i], d[i]);
-            printf("\n");
-
-            printAttendanceInfo(attendances[i]);
-
-            printf("Grades: ");
-            printGrades(grades[i], numTests[i]);
-            printf(" | Sum: %.1f, Avg: %.1f\n", finalSum[i], finalAvg[i]);
-            printf("Letter Grade: %s | 4.0 Scale: %.1f\n", letterGrades[i], convertLetterToGpa4(letterGrades[i]));
-
-            printf("Beginning time: ");
-            printExactDate(beginDates[i]);
-            printf("Ending time: ");
-            printExactDate(endDates[i]);
+            printSubjectInfo(subjects[i], i);
         }
     }
 
