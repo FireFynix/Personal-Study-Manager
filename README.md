@@ -46,43 +46,50 @@
 
 #### 2. Clarification
 - Focus / Scope:
-  - Refactor all per-subject attributes from RPM008 into a single unified `Subject` struct (nesting `Date`, `Session`, `Teacher`, and `Attendance`) so every subject's data is managed as one cohesive block instead of being scattered across parallel arrays.
-  - Replace all remaining per-subject parallel arrays from RPM008 (`classCodes[10][20]`, `subjectNames[10][100]`, `credits[10]`, `semesters[10]`, `d[10]`, `sessions[10][3]`, `beginDates[10]`, `endDates[10]`, `teachers[10]`, `attendances[10]`, `numTests[10]`, `grades[10][10]`, `finalSum[10]`, and `letterGrades[10][3]`) with a single 1D array of structs `Subject subjects[10]` paired with `numSubjects`.
+  - Refactor all per-subject attributes from RPM008 into a single unified `Subject` struct without leaving loosely related fields ungrouped inside it or across function parameters.
+  - Group remaining tightly coupled field clusters into dedicated structs (`Schedule`, `Period`, `GradeInfo` nested inside `Subject`, and `SubjectList` wrapping `subjects[10]` with `numSubjects`) while reusing `Date`, `Session` (RPM007) and `Teacher`, `Attendance` (RPM008).
+  - Replace all remaining per-subject parallel arrays from RPM008 (`classCodes[10][20]`, `subjectNames[10][100]`, `credits[10]`, `semesters[10]`, `d[10]`, `sessions[10][3]`, `beginDates[10]`, `endDates[10]`, `teachers[10]`, `attendances[10]`, `numTests[10]`, `grades[10][10]`, `finalSum[10]`, `finalAvg[10]`, and `letterGrades[10][3]`) with a single `SubjectList` struct (`subjects[10]` and `numSubjects`).
   - Keep the shared lookup array `weekdayNames` separate because it is program-wide constant data rather than per-subject data.
   - Preserve 100% of existing external behavior (prompts, validation rules, error messages, search results, and output formats) from RPM008.
 - Input:
   - No new keyboard inputs; unchanged from RPM008.
-  - Affected existing data (for `numSubjects` subjects, integer, range `[1; 10]`):
-    - Every per-subject field from RPM008 is now stored inside `subjects[i]` (`0 <= i <= numSubjects - 1`) instead of separate parallel arrays.
+  - Affected existing data (for `subjectList.numSubjects` subjects, integer, range `[1; 10]`):
+    - Every per-subject field from RPM008 is now stored inside `subjectList.subjects[i]` (`0 <= i <= subjectList.numSubjects - 1`) via its basic fields and nested sub-structs instead of separate parallel arrays.
   - All existing input prompts, ranges, and validation rules remain unchanged from RPM008.
 - Output:
-  - Unchanged from RPM008 in format and content; all existing views (subject summary, gradebook, semester filter, GPA, and search by class code) read fields directly from `subjects[i]` instead of parallel arrays.
+  - Unchanged from RPM008 in format and content; all existing views (semester filter, gradebook, semester GPA, class code list, and search by class code) read fields directly from `subjectList` and its nested structs.
 - Business rules:
-  - `Subject` struct definition: groups all attributes of one subject into a single block:
-    - Identification & general info: `classCode` (string, length `[1; 19]`), `subjectName` (string, length `[1; 99]`), `credits` (integer, range `[0; 20]`), `semester` (integer, range `> 0`).
-    - Schedule & period info (reusing RPM007 structs): `numSessions` (integer, range `[1; 3]`, replacing `d[i]`), `sessions[3]` (`Session` array), `beginDate` and `endDate` (`Date` structs).
-    - Teacher & attendance info (reusing RPM008 structs): `teacher` (`Teacher` struct) and `attendance` (`Attendance` struct).
-    - Grading info: `numTests` (integer, range `[1; 10]`), `grades[10]` (real array, range `[0.0; 10.0]`), `finalSum` (real), and `letterGrade` (string, `"A+"` to `"F"`).
-  - Data mapping: All data belonging to subject `i` resides strictly inside `subjects[i]` (`Subject subjects[10]`), eliminating index mismatches across parallel arrays.
-  - Function interface: Single-subject functions accept or return `Subject` by value; list-level functions accept `Subject subjects[]` and `numSubjects` instead of long parameter lists of separate parallel arrays.
-  - Derived values (non-attendance rate, per-subject average, 4.0-scale grade point, semester GPA) continue to be computed directly from `subjects[i]` using the exact same rules and decimal precisions as RPM008.
-- Regression invariance: All validation rules, trimming rules, prompts, error messages, and output layouts remain unchanged from RPM008.
+  - Dedicated sub-structs inside `Subject`:
+    - `Schedule`: groups `numSessions` (integer, range `[1; 3]`, replacing `d[i]`) and `sessions[3]` (`Session` array).
+    - `Period`: groups `beginDate` and `endDate` (`Date` structs, constrained by `endDate > beginDate`).
+    - `GradeInfo`: groups `numTests` (integer, range `[1; 10]`), `grades[10]` (real array, range `[0.0; 10.0]`), `finalSum` (real), and `letterGrade` (string, `"A+"` to `"F"`).
+  - `GradeInfo` consistency & validity rule:
+    - A `GradeInfo` block is valid if and only if `finalSum` matches the sum of `grades[0..numTests - 1]` and `letterGrade` matches the letter grade derived from the 1-decimal rounded average of `finalSum` and `numTests`.
+    - Both `finalSum` and `letterGrade` are updated together via `syncGradeSummary` whenever `GradeInfo` is created (or updated in future extensions), and verified via `isGradeInfoValid` before reading derived values so stale results cannot be used.
+  - `Subject` struct definition: groups basic info (`classCode`, `subjectName`, `credits`, `semester`) and 5 nested domain structs (`schedule`, `period`, `teacher`, `attendance`, `gradeInfo`).
+  - `SubjectList` struct definition: groups `subjects[10]` (`Subject` array) and `numSubjects` (integer, range `[1; 10]`) so list-level functions do not pass `subjects[]` and `numSubjects` separately.
+  - Function interface: domain functions accept or return `Schedule`, `Period`, `Teacher`, `Attendance`, `GradeInfo`, `Subject`, and `SubjectList` by value.
+  - Derived values (non-attendance rate, per-subject average, 4.0-scale grade point, semester GPA) continue to be computed with the exact same formulas and decimal precisions as RPM008.
+  - Regression invariance: all validation rules, trimming rules, prompts, error messages, and output layouts remain unchanged from RPM008.
 - Edge cases:
   - Boundary subject counts (`numSubjects = 1` and `numSubjects = 10`):
     - Input: User enters 1 subject or the maximum 10 subjects.
-    - Expected Response: All records are stored accurately in `subjects[0..numSubjects - 1]` with no data overlap or cross-subject interference, behaving identically to RPM008.
-  - Uneven nested array counts across subjects (`numSessions` and `numTests`):
-    - Input: `subjects[0]` has `numSessions = 1`, `numTests = 2`; `subjects[1]` has `numSessions = 3`, `numTests = 10`.
-    - Expected Response: Each `Subject` reads, calculates, and displays only its own `sessions[0..numSessions - 1]` and `grades[0..numTests - 1]` without accessing unused slots.
+    - Expected Response: All records are stored accurately in `subjectList.subjects[0..numSubjects - 1]` with no data overlap, behaving identically to RPM008.
+  - Uneven nested array counts across subjects (`schedule.numSessions` and `gradeInfo.numTests`):
+    - Input: `subjects[0]` has `schedule.numSessions = 1`, `gradeInfo.numTests = 2`; `subjects[1]` has `schedule.numSessions = 3`, `gradeInfo.numTests = 10`.
+    - Expected Response: Each `Subject` reads, calculates, and displays only its own valid sessions and grades without accessing unused slots.
   - Nested string and struct preservation (trimming, leading `'0'`, zero total sessions):
     - Input: `subjectName = "  Data Structures  "`, `teacher.phone = "0987654321"`, `attendance.totalSessions = 0`.
     - Expected Response: Trimmed strings, leading `'0'` in phone, and `0.00%` non-attendance rate are stored and displayed identically to RPM008.
+  - `GradeInfo` consistency check:
+    - Input: Valid grades entered via `readGradeInfo` (e.g., 3 tests `8.0, 8.5, 9.0`).
+    - Expected Response: `finalSum` (`25.5`) and `letterGrade` (`"A"`) are synchronized via `syncGradeSummary` and pass `isGradeInfoValid` across all views.
   - Regression check for class code search (`searchCode`):
-    - Input: Valid `searchCode` (matching and non-matching, case-sensitive) after refactoring to `subjects[]`.
-    - Expected Response: Compares against `subjects[i].classCode` and displays the exact same found/not-found output as RPM008.
+    - Input: Valid `searchCode` (matching and non-matching, case-sensitive) after refactoring to `SubjectList`.
+    - Expected Response: Compares against `subjectList.subjects[i].classCode` and displays the exact same found/not-found output as RPM008.
 - Out of scope:
-  - Adding new views, semester reporting changes, or GPA output changes.
-  - Adding an interactive menu or CRUD operations (adding, editing, deleting subjects).
+  - Adding new views, semester reporting changes, or GPA output changes (handled in RC013).
+  - Adding an interactive menu or CRUD operations (adding, editing, deleting subjects or modifying grades after entry).
   - Using pointers to structs, dynamic memory allocation, or File I/O.
 
 ### v0.17.0
