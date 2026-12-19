@@ -39,6 +39,85 @@
 
 ## 3. Versions
 
+### v0.19.0
+
+#### 1. Requirements: RC013
+- Tôi muốn xem danh sách đầy đủ thông tin của tất cả các môn, xem riêng từng học kỳ, và tính GPA theo học kỳ.
+
+#### 2. Clarification
+- Focus / Scope:
+  - Provide three unified viewing and reporting capabilities built directly on `Subject subjects[10]` and `numSubjects` from RPM009:
+    1. View a complete list containing full information of all recorded subjects.
+    2. Filter and view full information of subjects belonging to a specific semester (`searchSemester`).
+    3. Calculate and display the credit-weighted GPA for that same semester (`searchSemester`).
+  - Prompt the user to enter `searchSemester` **once** and reuse that single input to output **both** the per-semester subject list (with total credits) and the semester GPA.
+  - Standardize full-subject display through a single reusable `Subject` display function so both the all-subjects list and the per-semester list present complete, consistent details.
+- Input:
+  - Target semester (`searchSemester`) (guaranteed to be integer, range `> 0`), entered **once** and shared by both the per-semester subject list and the semester GPA calculation.
+  - Input and display order:
+    1. Display the complete list of all `numSubjects` recorded subjects.
+    2. Prompt and validate `searchSemester` once.
+    3. Output both the matching subjects of `searchSemester` (with `totalCredits`) and the GPA of `searchSemester` using that single input (no second semester prompt).
+  - Existing data reused unchanged from RPM009: `Subject subjects[10]` and `numSubjects` (integer, range `[1; 10]`).
+  - All subject entry inputs and validation rules remain unchanged from RPM009.
+- Output:
+  - Full information list of all `numSubjects` subjects: for each `subjects[i]`, display all stored blocks consistently:
+    - Identification & general info: `classCode`, `subjectName`, `credits`, `semester`.
+    - Schedule & study period: all `numSessions` entries in `sessions[]` (using `weekdayNames` and `HH:MM - HH:MM`) and `beginDate` / `endDate` (`DD/MM/YYYY`).
+    - Teacher info: `teacher.name`, `teacher.phone` (leading `'0'` preserved), `teacher.email`.
+    - Attendance info: `attendance.totalSessions`, `attendance.absentSessions`, and derived non-attendance rate (real number, range `[0.00; 100.00]`, precision of 2 digits after the decimal point, unit `%`).
+    - Grading info: recorded `grades[0..numTests - 1]` (precision of 1 digit), `finalSum` (precision of 1 digit), subject average score (real number, range `[0.0; 10.0]`, precision of 1 digit), `letterGrade`, and derived 4.0-scale grade point (real number, range `[0.0; 4.0]`, precision of 1 digit).
+  - Per-semester report for the single inputted `searchSemester` (displayed in sequence):
+    - Per-semester subject list:
+      - If matching subjects exist: display full information (same format as above) for each matching `Subject` along with the semester's `totalCredits`.
+      - If no subjects match: display `"No subjects found for this semester."`.
+    - Semester GPA:
+- If matching subjects exist and `totalCredits > 0`: display semester GPA (real number, range `[0.00; 10.00]`, precision of 2 digits after the decimal point), e.g., `"Semester X GPA: Y.YY"`.
+      - Otherwise display the corresponding notice message for sub-branches (`"No subjects found for this semester."` or `"Cannot calculate GPA (total credits is 0)."`).
+- Business rules:
+  - Single semester query flow: `searchSemester` is entered and validated once, then reused for both the per-semester subject list and the semester GPA calculation.
+  - Full subject display: All-subjects view displays every element `subjects[0]` through `subjects[numSubjects - 1]` via one shared display function taking a `Subject` struct.
+  - Semester filtering (`subjects[i].semester == searchSemester`):
+    - Include all recorded subjects belonging to `searchSemester`, regardless of their `beginDate` or `endDate`.
+    - Track `foundSubjects` and `totalCredits` across all `numSubjects` subjects.
+    - Determine display output via 2 mutually exclusive branches:
+      - Main branch (`foundSubjects > 0`): Display complete information of every matching `subjects[i]` and `totalCredits`.
+      - Sub-branch (`foundSubjects == 0`): Display `"No subjects found for this semester."`.
+  - Semester GPA calculation (10.0 scale, credit-weighted):
+    - Initialize `foundSubjects = 0`, `totalCredits = 0`, and `weightedSum = 0.0`.
+    - For each subject where `subjects[i].semester == searchSemester`:
+      - Compute the exact, unrounded subject average `exactAvg = subjects[i].finalSum / subjects[i].numTests` (without intermediate rounding).
+      - Accumulate `foundSubjects = foundSubjects + 1`, `weightedSum = weightedSum + (exactAvg * subjects[i].credits)`, and `totalCredits = totalCredits + subjects[i].credits`.
+    - Determine final GPA output via 3 mutually exclusive branches:
+      - Main branch (`foundSubjects > 0` AND `totalCredits > 0`): Calculate `gpa = weightedSum / totalCredits` (floating-point division, rounded half up to 2 decimal places on display as `"Semester X GPA: Y.YY"`).
+      - Sub-branch 1 (`foundSubjects == 0`): Do not compute GPA; display `"No subjects found for this semester."`.
+      - Sub-branch 2 (`foundSubjects > 0` AND `totalCredits == 0`): Do not divide by zero; display `"Cannot calculate GPA (total credits is 0)."`.
+  - Function modularization: Separate dedicated helper functions for displaying one `Subject`, displaying all subjects, displaying subjects by semester, and calculating/displaying semester GPA (passing `Subject` or `Subject subjects[]`, `numSubjects`, and `searchSemester`).
+- Edge cases:
+  - Invalid target semester input:
+    - Input: `searchSemester <= 0` (e.g., `searchSemester = 0`, `-2`).
+    - Expected Response: Display `"Error: not valid, please retry."` and prompt re-entry (validated once before outputting both the semester's subjects and GPA).
+  - No subjects found in `searchSemester` (`foundSubjects == 0`):
+- Input: Stored subjects belong only to semesters `1` and `2`; user enters `searchSemester = 5` once.
+    - Expected Response: Without prompting for `searchSemester` a second time, per-semester view displays `"No subjects found for this semester."` and GPA calculation does not divide by zero and displays `"No subjects found for this semester."`.
+  - Matching subjects exist but total credits equal 0 (`foundSubjects > 0` AND `totalCredits == 0`):
+    - Input: Semester `2` has 2 subjects, both with `credits = 0`; user enters `searchSemester = 2` once.
+    - Expected Response: Per-semester view displays full details of both subjects (`totalCredits = 0`); GPA calculation does not divide by zero and displays `"Cannot calculate GPA (total credits is 0)."`.
+  - Multiple subjects with different credits in the same semester:
+    - Input: Semester `1` has Subject A (`credits = 3`, exact avg `8.0`) and Subject B (`credits = 2`, exact avg `9.5`), plus Subject C in Semester `2`; user enters `searchSemester = 1` once.
+    - Expected Response: All-subjects view displays all 3 subjects in full; then from the single `searchSemester = 1` input, the program displays only Subjects A and B (`totalCredits = 5`) followed immediately by `"Semester 1 GPA: 8.60"` (`(8.0 * 3 + 9.5 * 2) / 5`).
+  - Unrounded intermediate average precision and half-up rounding in GPA:
+    - Input: Semester `1` has 2 subjects with exact averages `8.333...` (`credits = 3`) and `8.333...` (`credits = 3`), or a semester whose exact GPA ends in `.xx5` (e.g., `4.125`).
+    - Expected Response: Uses exact unrounded averages in `weightedSum` and applies round half up to 2 decimal places (`"Semester 1 GPA: 8.33"`, `4.125` -> `4.13`).
+  - Boundary subject counts (`numSubjects = 1` and `numSubjects = 10` across multiple semesters):
+    - Input: 1 subject total, or 10 subjects distributed across multiple semesters with uneven `numSessions` and `numTests`.
+    - Expected Response: All-subjects view prints every subject completely without accessing unused array slots; the single `searchSemester` query filters subjects and computes GPA using only matching subjects.
+- Out of scope:
+  - Filtering subjects by study status or comparing `beginDate` / `endDate` against the current date.
+  - Interactive menu or CRUD operations (adding, editing, deleting subjects after entry).
+  - Calculating semester GPA on the 4.0 scale or cumulative GPA (CGPA) across multiple semesters.
+
+
 ### v0.18.0
 
 #### 1. Requirements: RPM009
