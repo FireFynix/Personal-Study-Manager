@@ -117,7 +117,6 @@
   - Interactive menu or CRUD operations (adding, editing, deleting subjects after entry).
   - Calculating semester GPA on the 4.0 scale or cumulative GPA (CGPA) across multiple semesters.
 
-
 ### v0.18.0
 
 #### 1. Requirements: RPM009
