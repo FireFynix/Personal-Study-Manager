@@ -237,37 +237,22 @@ Subject readSubject(void);
 SubjectList readSubjectList(void);
 void printSubjectInfo(Subject subject, int subjectIndex);
 void searchSubjectByClassCode(SubjectList subjectList, const char searchCode[]);
+void printAllSubjects(SubjectList subjectList);
+void printSubjectsBySemester(SubjectList subjectList, int searchSemester);
 
 int main(void)
 {
     SubjectList subjectList = readSubjectList();
 
+    printAllSubjects(subjectList);
+
     printf("\n");
-    int searchS = readValidInput(MIN_SEMESTER, MAX_SEMESTER, PROMPT_SEARCH_SEMESTER);
+    int searchSemester = readValidInput(MIN_SEMESTER, MAX_SEMESTER, PROMPT_SEARCH_SEMESTER);
 
-    int foundCount = 0;
-    int totalCredits = 0;
-
-    printf("\n=== Subjects in Semester %d ===\n", searchS);
-    for (int i = 0; i < subjectList.numSubjects; i++)
-    {
-        if (subjectList.subjects[i].semester == searchS)
-        {
-            foundCount++;
-            totalCredits += subjectList.subjects[i].credits;
-            printSubjectInfo(subjectList.subjects[i], i);
-        }
-    }
-
-    if (foundCount == 0)
-    {
-        printf("No subjects found for this semester.\n");
-    }
-    printf("Total credits for semester %d: %d\n", searchS, totalCredits);
+    printSubjectsBySemester(subjectList, searchSemester);
+    printSemesterGpa(subjectList, searchSemester);
 
     printGradebook(subjectList);
-
-    printSemesterGpa(subjectList, searchS);
 
     printClassCodeList(subjectList);
 
@@ -708,6 +693,41 @@ void printSubjectInfo(Subject subject, int subjectIndex)
     printAttendanceInfo(subject.attendance);
     printGradeInfo(subject.gradeInfo);
     printPeriod(subject.period);
+}
+
+void printAllSubjects(SubjectList subjectList)
+{
+    printf("\n=== All Recorded Subjects ===\n");
+    for (int i = 0; i < subjectList.numSubjects; i++)
+    {
+        printSubjectInfo(subjectList.subjects[i], i);
+    }
+}
+
+void printSubjectsBySemester(SubjectList subjectList, int searchSemester)
+{
+    int foundSubjects = 0;
+    int totalCredits = 0;
+
+    printf("\n=== Subjects in Semester %d ===\n", searchSemester);
+    for (int i = 0; i < subjectList.numSubjects; i++)
+    {
+        if (subjectList.subjects[i].semester == searchSemester)
+        {
+            foundSubjects++;
+            totalCredits += subjectList.subjects[i].credits;
+            printSubjectInfo(subjectList.subjects[i], i);
+        }
+    }
+
+    if (foundSubjects == 0)
+    {
+        printf("No subjects found for this semester.\n");
+    }
+    else
+    {
+        printf("Total credits for semester %d: %d\n", searchSemester, totalCredits);
+    }
 }
 
 void printExactDate(Date date)
