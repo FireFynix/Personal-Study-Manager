@@ -181,22 +181,22 @@ typedef struct
 float calculateSum(GradeInfo gradeInfo);
 float calculateAvg(GradeInfo gradeInfo);
 bool isTimeInvalid(Session session);
-void printWeekday(int w);
+void printWeekday(int weekday);
 bool isAttendanceInvalid(Attendance attendance);
 float calculateAbsentRate(Attendance attendance);
 int readValidInput(int min, int max, const char prompt[], const char errorMsg[]);
 Attendance readAttendance(void);
 void printAttendanceInfo(Attendance attendance);
 
-Session readExactSchedule(int dayIndex);
+Session readSession(int dayIndex);
 void printSession(Session session);
 Schedule readSchedule(void);
 void printSchedule(Schedule schedule);
 bool isDateInvalid(Date date);
 bool isPeriodInvalid(Period period);
-Date readExactDate(const char prompt[]);
+Date readDate(const char prompt[]);
 Period readPeriod(void);
-void printExactDate(Date date);
+void printDate(Date date);
 void printPeriod(Period period);
 
 GradeInfo syncGradeSummary(GradeInfo gradeInfo);
@@ -213,7 +213,7 @@ void readValidString(char dest[], int maxLen, bool allowInternalSpaces, const ch
 void assignLetterGrade(char letterGrade[], float avg);
 float convertLetterToGpa4(const char letterGrade[]);
 void printGradebook(SubjectList subjectList);
-void printSemesterGpa(SubjectList subjectList, int searchS);
+void printSemesterGpa(SubjectList subjectList, int searchSemester);
 int readTrimmedLine(char buffer[], int bufferSize);
 bool isValidPhoneNumber(const char phone[]);
 bool isValidEmail(const char email[]);
@@ -228,6 +228,7 @@ Subject readSubject(void);
 SubjectList readSubjectList(void);
 void printSubjectInfo(Subject subject, int subjectIndex);
 void searchSubjectByClassCode(SubjectList subjectList, const char searchCode[]);
+bool reportIfSubjectListEmpty(SubjectList subjectList);
 void printAllSubjects(SubjectList subjectList);
 void printSubjectsBySemester(SubjectList subjectList, int searchSemester);
 bool isDateBefore(Date firstDate, Date secondDate);
@@ -241,7 +242,6 @@ int main(void)
 {
     SubjectList subjectList = readSubjectList();
 
-    clearInputBuffer();
 
     subjectList = addSubject(subjectList);
     subjectList = editSubject(subjectList);
@@ -260,7 +260,6 @@ int main(void)
     printClassCodeList(subjectList);
 
     printf("\n");
-    clearInputBuffer();
     char searchCode[CLASS_CODE_SIZE];
     readSearchClassCode(searchCode);
     searchSubjectByClassCode(subjectList, searchCode);
@@ -300,7 +299,7 @@ bool isTimeInvalid(Session session)
     return !(isStartHourValid && isEndHourValid && isStartMinuteValid && isEndMinuteValid && isEndAfterStart);
 }
 
-void printWeekday(int w)
+void printWeekday(int weekday)
 {
     const char weekdayNames[WEEKDAY_COUNT][WEEKDAY_NAME_SIZE] = {
         "Monday",
@@ -312,9 +311,9 @@ void printWeekday(int w)
         "Sunday"
     };
 
-    if (w >= MIN_WEEKDAY && w <= MAX_WEEKDAY)
+    if (weekday >= MIN_WEEKDAY && weekday <= MAX_WEEKDAY)
     {
-        printf("%s", weekdayNames[w - MIN_WEEKDAY]);
+        printf("%s", weekdayNames[weekday - MIN_WEEKDAY]);
     }
 }
 
@@ -336,20 +335,21 @@ float calculateAbsentRate(Attendance attendance)
 
 int readValidInput(int min, int max, const char prompt[], const char errorMsg[])
 {
-    long long val;
+    long long value;
     bool isInvalid;
     do
     {
         printf("%s", prompt);
-        scanf("%lld", &val);
-        isInvalid = !(val >= min && val <= max);
+        scanf("%lld", &value);
+        clearInputBuffer();
+        isInvalid = !(value >= min && value <= max);
 
         if (isInvalid)
         {
             printf("%s\n", errorMsg);
         }
     } while (isInvalid);
-    return (int)val;
+    return (int)value;
 }
 
 Attendance readAttendance(void)
@@ -377,7 +377,7 @@ void printAttendanceInfo(Attendance attendance)
     printf("Total sessions: %d, Absent sessions: %d | Non - Attendance Rate: %.2f%%\n", attendance.totalSessions, attendance.absentSessions, absentRate);
 }
 
-Session readExactSchedule(int dayIndex)
+Session readSession(int dayIndex)
 {
     Session session;
     const char weekdayPrompts[MAX_STUDY_DAYS][WEEKDAY_PROMPT_SIZE] = {
@@ -396,6 +396,7 @@ Session readExactSchedule(int dayIndex)
     {
         printf("Enter start time (h1, m1) and end time (h2, m2): ");
         scanf("%d %d %d %d", &session.startHour, &session.startMinute, &session.endHour, &session.endMinute);
+        clearInputBuffer();
         isInvalidTime = isTimeInvalid(session);
         if (isInvalidTime)
         {
@@ -418,7 +419,7 @@ Schedule readSchedule(void)
     schedule.numSessions = readValidInput(MIN_STUDY_DAYS, MAX_STUDY_DAYS, "Enter number of studying days per week (1-3): ", "Error: not valid, please retry.");
     for (int i = 0; i < schedule.numSessions; i++)
     {
-        schedule.sessions[i] = readExactSchedule(i + 1);
+        schedule.sessions[i] = readSession(i + 1);
     }
     return schedule;
 }
@@ -455,34 +456,27 @@ bool isDateInvalid(Date date)
 
 bool isPeriodInvalid(Period period)
 {
-    if (period.endDate.year != period.beginDate.year)
-    {
-        return (period.endDate.year < period.beginDate.year);
-    }
-    if (period.endDate.month != period.beginDate.month)
-    {
-        return (period.endDate.month < period.beginDate.month);
-    }
-    return (period.endDate.day <= period.beginDate.day);
+    return !isDateBefore(period.beginDate, period.endDate);
 }
 
-Date readExactDate(const char prompt[])
+Date readDate(const char prompt[])
 {
     Date date;
-    bool isInvDate;
+    bool isInvalid;
 
     do
     {
         printf("%s", prompt);
         scanf("%d %d %d", &date.day, &date.month, &date.year);
+        clearInputBuffer();
 
-        isInvDate = isDateInvalid(date);
+        isInvalid = isDateInvalid(date);
 
-        if (isInvDate)
+        if (isInvalid)
         {
             printf("Error, not valid, please retry.\n");
         }
-    } while (isInvDate);
+    } while (isInvalid);
 
     return date;
 }
@@ -490,19 +484,19 @@ Date readExactDate(const char prompt[])
 Period readPeriod(void)
 {
     Period period;
-    bool isPeriodInv;
+    bool isInvalid;
 
     do
     {
-        period.beginDate = readExactDate("Enter beginning date (DD MM YYYY): ");    
-        period.endDate = readExactDate("Enter ending date (DD MM YYYY): ");
+        period.beginDate = readDate("Enter beginning date (DD MM YYYY): ");    
+        period.endDate = readDate("Enter ending date (DD MM YYYY): ");
 
-        isPeriodInv = isPeriodInvalid(period);
-        if (isPeriodInv)
+        isInvalid = isPeriodInvalid(period);
+        if (isInvalid)
         {
             printf("Error, not valid, please retry.\n");
         }
-    } while (isPeriodInv);
+    } while (isInvalid);
 
     return period;
 }
@@ -510,9 +504,9 @@ Period readPeriod(void)
 void printPeriod(Period period)
 {
     printf("Beginning time: ");
-    printExactDate(period.beginDate);
+    printDate(period.beginDate);
     printf("Ending time: ");
-    printExactDate(period.endDate);
+    printDate(period.endDate);
 }
 
 GradeInfo syncGradeSummary(GradeInfo gradeInfo)
@@ -546,23 +540,24 @@ GradeInfo readGradeInfo(void)
     GradeInfo gradeInfo;
     gradeInfo.numTests = readValidInput(MIN_TESTS, MAX_TESTS, "Enter number of tests: ", "Error: Entry must be between 1 and 10");
 
-    float g;
-    bool isGInvalid;
+    float grade;
+    bool isInvalid;
     for (int i = 0; i < gradeInfo.numTests; i++)
     {
         do
         {
             printf("Enter grade for test %d: ", i + 1);
-            scanf("%f", &g);
-            isGInvalid = !(g >= MIN_GRADE && g <= MAX_GRADE);
-            if (isGInvalid)
+            scanf("%f", &grade);
+            clearInputBuffer();
+            isInvalid = !(grade >= MIN_GRADE && grade <= MAX_GRADE);
+            if (isInvalid)
             {
                 printf("Error: Entry must be between 0.0 and 10.0\n");
             }
-        } while (isGInvalid);
+        } while (isInvalid);
 
-        g = (float)((int)(g * GRADE_SCALE + ROUND_HALF_OFFSET)) / GRADE_SCALE;
-        gradeInfo.grades[i] = g;
+        grade = (float)((int)(grade * GRADE_SCALE + ROUND_HALF_OFFSET)) / GRADE_SCALE;
+        gradeInfo.grades[i] = grade;
     }
 
     gradeInfo = syncGradeSummary(gradeInfo);
@@ -621,7 +616,6 @@ SubjectList readSubjectList(void)
     {
         printf("\n--- Subject %d ---\n", i + 1);
 
-        clearInputBuffer();
         subjectList.subjects[i] = readSubject();
     }
 
@@ -649,9 +643,8 @@ void printSubjectInfo(Subject subject, int subjectIndex)
 void printAllSubjects(SubjectList subjectList)
 {
     printf("\n=== All Recorded Subjects ===\n");
-    if (subjectList.numSubjects == 0)
+    if (reportIfSubjectListEmpty(subjectList))
     {
-        printf("No subjects available.\n");
         return;
     }
     for (int i = 0; i < subjectList.numSubjects; i++)
@@ -660,15 +653,24 @@ void printAllSubjects(SubjectList subjectList)
     }
 }
 
+bool reportIfSubjectListEmpty(SubjectList subjectList)
+{
+    if (subjectList.numSubjects == 0)
+    {
+        printf("No subjects available.\n");
+        return true;
+    }
+    return false;
+}
+
 void printSubjectsBySemester(SubjectList subjectList, int searchSemester)
 {
     int foundSubjects = 0;
     int totalCredits = 0;
 
     printf("\n=== Subjects in Semester %d ===\n", searchSemester);
-    if (subjectList.numSubjects == 0)
+    if (reportIfSubjectListEmpty(subjectList))
     {
-        printf("No subjects available.\n");
         return;
     }
     for (int i = 0; i < subjectList.numSubjects; i++)
@@ -691,7 +693,7 @@ void printSubjectsBySemester(SubjectList subjectList, int searchSemester)
     }
 }
 
-void printExactDate(Date date)
+void printDate(Date date)
 {
     printf("%02d/%02d/%04d\n", date.day, date.month, date.year);
 }
@@ -872,9 +874,8 @@ float convertLetterToGpa4(const char letterGrade[])
 
 void printGradebook(SubjectList subjectList)
 {
-    if (subjectList.numSubjects == 0)
+    if (reportIfSubjectListEmpty(subjectList))
     {
-        printf("No subjects available.\n");
         return;
     }
     printf("\n=== Multi-Subject Gradebook ===\n");
@@ -894,11 +895,10 @@ void printGradebook(SubjectList subjectList)
     }
 }
 
-void printSemesterGpa(SubjectList subjectList, int searchS)
+void printSemesterGpa(SubjectList subjectList, int searchSemester)
 {
-    if (subjectList.numSubjects == 0)
+    if (reportIfSubjectListEmpty(subjectList))
     {
-        printf("No subjects available.\n");
         return;
     }
     int foundSubjects = 0;
@@ -908,7 +908,7 @@ void printSemesterGpa(SubjectList subjectList, int searchS)
 
     for (int i = 0; i < subjectList.numSubjects; i++)
     {
-        if (subjectList.subjects[i].semester == searchS)
+        if (subjectList.subjects[i].semester == searchSemester)
         {
             GradeInfo gradeInfo = subjectList.subjects[i].gradeInfo;
             if (!isGradeInfoValid(gradeInfo))
@@ -935,7 +935,7 @@ void printSemesterGpa(SubjectList subjectList, int searchS)
     {
         long long denominator = gpaScaleFactor * totalCredits;
         long long gpa100 = (ROUND_DOUBLE_FACTOR * weightedSumScaled + denominator) / (ROUND_DOUBLE_FACTOR * denominator);
-        printf("Semester %d GPA: %lld.%02lld\n", searchS, gpa100 / GPA_DECIMAL_BASE, gpa100 % GPA_DECIMAL_BASE);
+        printf("Semester %d GPA: %lld.%02lld\n", searchSemester, gpa100 / GPA_DECIMAL_BASE, gpa100 % GPA_DECIMAL_BASE);
     }
 }
 
@@ -1151,9 +1151,8 @@ void printTeacherInfo(Teacher teacher)
 void printClassCodeList(SubjectList subjectList)
 {
     printf("\n=== Class Code & Subject Name List ===\n");
-    if (subjectList.numSubjects == 0)
+    if (reportIfSubjectListEmpty(subjectList))
     {
-        printf("No subjects available.\n");
         return;
     }
     for (int i = 0; i < subjectList.numSubjects; i++)
@@ -1202,9 +1201,8 @@ void searchSubjectByClassCode(SubjectList subjectList, const char searchCode[])
     int foundCount = 0;
 
     printf("\n=== Search Result for Class Code: %s ===\n", searchCode);
-    if (subjectList.numSubjects == 0)
+    if (reportIfSubjectListEmpty(subjectList))
     {
-        printf("No subjects available.\n");
         return;
     }
     for (int i = 0; i < subjectList.numSubjects; i++)
@@ -1257,7 +1255,6 @@ SubjectList addSubject(SubjectList subjectList)
     }
 
     subjectList.subjects[subjectList.numSubjects] = readSubject();
-    clearInputBuffer();
     subjectList.numSubjects++;
 
     printf("Subject added successfully.\n");
@@ -1273,30 +1270,24 @@ Subject editSubjectSection(Subject subject, int editChoice)
             readValidString(subject.subjectName, MAX_SUBJECT_NAME_LEN, true, "Enter subject name: ");
             subject.credits = readValidInput(MIN_CREDITS, MAX_CREDITS, "Insert the number of credits: ", "Credits only from 0 to 20, please retry");
             subject.semester = readValidInput(MIN_SEMESTER, MAX_SEMESTER, "Enter semester: ", "Error: not valid, please retry.");
-            clearInputBuffer();
             break;
         case EDIT_CHOICE_SCHEDULE:
             subject.schedule = readSchedule();
-            clearInputBuffer();
             break;
         case EDIT_CHOICE_PERIOD:
             subject.period = readPeriod();
-            clearInputBuffer();
             break;
         case EDIT_CHOICE_TEACHER:
             subject.teacher = readTeacher();
             break;
         case EDIT_CHOICE_ATTENDANCE:
             subject.attendance = readAttendance();
-            clearInputBuffer();
             break;
         case EDIT_CHOICE_GRADE_INFO:
             subject.gradeInfo = readGradeInfo();
-            clearInputBuffer();
             break;
         case EDIT_CHOICE_ALL:
             subject = readSubject();
-            clearInputBuffer();
             break;
         default:
             break;
@@ -1317,8 +1308,8 @@ SubjectList editSubject(SubjectList subjectList)
     char targetClassCode[CLASS_CODE_SIZE];
     readValidString(targetClassCode, MAX_CLASS_CODE_LEN, false, "Enter class code: ");
 
-    int idx = findSubjectIndexByClassCode(subjectList, targetClassCode);
-    if (idx == INDEX_NOT_FOUND)
+    int subjectIndex = findSubjectIndexByClassCode(subjectList, targetClassCode);
+    if (subjectIndex == INDEX_NOT_FOUND)
     {
         printf("No subject found with class code: %s.\n", targetClassCode);
         return subjectList;
@@ -1329,9 +1320,8 @@ SubjectList editSubject(SubjectList subjectList)
     EDIT_CHOICE_ALL,
     "Enter section to edit (1-Basic, 2-Schedule, 3-Period, 4-Teacher, 5-Attendance, 6-Grades, 7-All): ",
     "Error: not valid, please retry.");
-    clearInputBuffer();
 
-    subjectList.subjects[idx] = editSubjectSection(subjectList.subjects[idx], editChoice);
+    subjectList.subjects[subjectIndex] = editSubjectSection(subjectList.subjects[subjectIndex], editChoice);
     printf("Subject updated successfully.\n");
     return subjectList;
 }
@@ -1348,23 +1338,22 @@ SubjectList deleteSubject(SubjectList subjectList)
     char targetClassCode[CLASS_CODE_SIZE];
     readValidString(targetClassCode, MAX_CLASS_CODE_LEN, false, "Enter class code: ");
 
-    int idx = findSubjectIndexByClassCode(subjectList, targetClassCode);
-    if (idx == INDEX_NOT_FOUND)
+    int subjectIndex = findSubjectIndexByClassCode(subjectList, targetClassCode);
+    if (subjectIndex == INDEX_NOT_FOUND)
     {
         printf("No subject found with class code: %s.\n", targetClassCode);
         return subjectList;
     }
 
-    Date currentDate = readExactDate("Enter current date (DD MM YYYY): ");
-    clearInputBuffer();
+    Date currentDate = readDate("Enter current date (DD MM YYYY): ");
 
-    if (!isDateBefore(currentDate, subjectList.subjects[idx].period.beginDate))
+    if (!isDateBefore(currentDate, subjectList.subjects[subjectIndex].period.beginDate))
     {
         printf("Cannot delete subject: subject has already started.\n");
         return subjectList;
     }
 
-    for (int j = idx; j < subjectList.numSubjects - 1; j++)
+    for (int j = subjectIndex; j < subjectList.numSubjects - 1; j++)
     {
         subjectList.subjects[j] = subjectList.subjects[j + 1];
     }
