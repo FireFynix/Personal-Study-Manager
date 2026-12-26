@@ -111,13 +111,23 @@
 #define PROMPT_NUM_TESTS 9
 #define PROMPT_NUM_SUBJECTS 10
 #define PROMPT_SEARCH_SEMESTER 11
+#define PROMPT_EDIT_CHOICE 12
 
 #define PROMPT_BEGIN_DATE 1
 #define PROMPT_END_DATE 2
+#define PROMPT_CURRENT_DATE 3
 #define PROMPT_CLASS_CODE 1
 #define PROMPT_SUBJECT_NAME 2
 #define DAY_INDEX_FIRST 1
 #define DAY_INDEX_SECOND 2
+
+#define EDIT_CHOICE_BASIC 1
+#define EDIT_CHOICE_SCHEDULE 2
+#define EDIT_CHOICE_PERIOD 3
+#define EDIT_CHOICE_TEACHER 4
+#define EDIT_CHOICE_ATTENDANCE 5
+#define EDIT_CHOICE_GRADE_INFO 6
+#define EDIT_CHOICE_ALL 7
 
 typedef struct
 {
@@ -239,10 +249,22 @@ void printSubjectInfo(Subject subject, int subjectIndex);
 void searchSubjectByClassCode(SubjectList subjectList, const char searchCode[]);
 void printAllSubjects(SubjectList subjectList);
 void printSubjectsBySemester(SubjectList subjectList, int searchSemester);
+bool isDateBefore(Date firstDate, Date secondDate);
+int findSubjectIndexByClassCode(SubjectList subjectList, const char targetClassCode[]);
+SubjectList addSubject(SubjectList subjectList);
+Subject editSubjectSection(Subject subject, int editChoice);
+SubjectList editSubject(SubjectList subjectList);
+SubjectList deleteSubject(SubjectList subjectList);
 
 int main(void)
 {
     SubjectList subjectList = readSubjectList();
+
+    clearInputBuffer();
+
+    subjectList = addSubject(subjectList);
+    subjectList = editSubject(subjectList);
+    subjectList = deleteSubject(subjectList);
 
     printAllSubjects(subjectList);
 
@@ -371,6 +393,9 @@ int readValidInput(int min, int max, int promptId)
                 break;
             case PROMPT_SEARCH_SEMESTER:
                 printf("Enter semester to search: ");
+                break;
+            case PROMPT_EDIT_CHOICE:
+                printf("Enter section to edit (1-Basic, 2-Schedule, 3-Period, 4-Teacher, 5-Attendance, 6-Grades, 7-All): ");
                 break;
             default:
                 break;
@@ -518,6 +543,10 @@ Date readExactDate(int promptId)
         if (promptId == PROMPT_BEGIN_DATE)
         {
             printf("Enter beginning date (DD MM YYYY): ");
+        }
+        else if (promptId == PROMPT_CURRENT_DATE)
+        {
+            printf("Enter current date (DD MM YYYY): ");
         }
         else
         {
@@ -698,6 +727,11 @@ void printSubjectInfo(Subject subject, int subjectIndex)
 void printAllSubjects(SubjectList subjectList)
 {
     printf("\n=== All Recorded Subjects ===\n");
+    if (subjectList.numSubjects == 0)
+    {
+        printf("No subjects available.\n");
+        return;
+    }
     for (int i = 0; i < subjectList.numSubjects; i++)
     {
         printSubjectInfo(subjectList.subjects[i], i);
@@ -710,6 +744,11 @@ void printSubjectsBySemester(SubjectList subjectList, int searchSemester)
     int totalCredits = 0;
 
     printf("\n=== Subjects in Semester %d ===\n", searchSemester);
+    if (subjectList.numSubjects == 0)
+    {
+        printf("No subjects available.\n");
+        return;
+    }
     for (int i = 0; i < subjectList.numSubjects; i++)
     {
         if (subjectList.subjects[i].semester == searchSemester)
@@ -918,6 +957,11 @@ float convertLetterToGpa4(const char letterGrade[])
 
 void printGradebook(SubjectList subjectList)
 {
+    if (subjectList.numSubjects == 0)
+    {
+        printf("No subjects available.\n");
+        return;
+    }
     printf("\n=== Multi-Subject Gradebook ===\n");
     for (int i = 0; i < subjectList.numSubjects; i++)
     {
@@ -937,6 +981,11 @@ void printGradebook(SubjectList subjectList)
 
 void printSemesterGpa(SubjectList subjectList, int searchS)
 {
+    if (subjectList.numSubjects == 0)
+    {
+        printf("No subjects available.\n");
+        return;
+    }
     int foundSubjects = 0;
     int totalCredits = 0;
     long long gpaScaleFactor = COMMON_TEST_MULTIPLE / GPA_SCALE_DIVISOR;
@@ -1187,6 +1236,11 @@ void printTeacherInfo(Teacher teacher)
 void printClassCodeList(SubjectList subjectList)
 {
     printf("\n=== Class Code & Subject Name List ===\n");
+    if (subjectList.numSubjects == 0)
+    {
+        printf("No subjects available.\n");
+        return;
+    }
     for (int i = 0; i < subjectList.numSubjects; i++)
     {
         printf("%d. [%s] - %s\n", i + 1, subjectList.subjects[i].classCode, subjectList.subjects[i].subjectName);
@@ -1233,6 +1287,11 @@ void searchSubjectByClassCode(SubjectList subjectList, const char searchCode[])
     int foundCount = 0;
 
     printf("\n=== Search Result for Class Code: %s ===\n", searchCode);
+    if (subjectList.numSubjects == 0)
+    {
+        printf("No subjects available.\n");
+        return;
+    }
     for (int i = 0; i < subjectList.numSubjects; i++)
     {
         if (strcmp(subjectList.subjects[i].classCode, searchCode) == 0)
@@ -1246,4 +1305,152 @@ void searchSubjectByClassCode(SubjectList subjectList, const char searchCode[])
     {
         printf("No subject found with class code: %s.\n", searchCode);
     }
+}
+
+bool isDateBefore(Date firstDate, Date secondDate)
+{
+    if (firstDate.year != secondDate.year)
+    {
+        return (firstDate.year < secondDate.year);
+    }
+    if (firstDate.month != secondDate.month)
+    {
+        return (firstDate.month < secondDate.month);
+    }
+    return (firstDate.day < secondDate.day);
+}
+
+int findSubjectIndexByClassCode(SubjectList subjectList, const char targetClassCode[])
+{
+    for (int i = 0; i < subjectList.numSubjects; i++)
+    {
+        if (strcmp(subjectList.subjects[i].classCode, targetClassCode) == 0)
+        {
+            return i;
+        }
+    }
+    return INDEX_NOT_FOUND;
+}
+
+SubjectList addSubject(SubjectList subjectList)
+{
+    printf("\n=== Add Subject ===\n");
+    if (subjectList.numSubjects >= MAX_SUBJECTS)
+    {
+        printf("Cannot add subject: list is full (maximum %d subjects).\n", MAX_SUBJECTS);
+        return subjectList;
+    }
+
+    subjectList.subjects[subjectList.numSubjects] = readSubject();
+    clearInputBuffer();
+    subjectList.numSubjects++;
+
+    printf("Subject added successfully.\n");
+    return subjectList;
+}
+
+Subject editSubjectSection(Subject subject, int editChoice)
+{
+    switch (editChoice)
+    {
+        case EDIT_CHOICE_BASIC:
+            readValidString(subject.classCode, MAX_CLASS_CODE_LEN, false, PROMPT_CLASS_CODE);
+            readValidString(subject.subjectName, MAX_SUBJECT_NAME_LEN, true, PROMPT_SUBJECT_NAME);
+            subject.credits = readValidInput(MIN_CREDITS, MAX_CREDITS, PROMPT_CREDITS);
+            subject.semester = readValidInput(MIN_SEMESTER, MAX_SEMESTER, PROMPT_SEMESTER);
+            clearInputBuffer();
+            break;
+        case EDIT_CHOICE_SCHEDULE:
+            subject.schedule = readSchedule();
+            clearInputBuffer();
+            break;
+        case EDIT_CHOICE_PERIOD:
+            subject.period = readPeriod();
+            clearInputBuffer();
+            break;
+        case EDIT_CHOICE_TEACHER:
+            subject.teacher = readTeacher();
+            break;
+        case EDIT_CHOICE_ATTENDANCE:
+            subject.attendance = readAttendance();
+            clearInputBuffer();
+            break;
+        case EDIT_CHOICE_GRADE_INFO:
+            subject.gradeInfo = readGradeInfo();
+            clearInputBuffer();
+            break;
+        case EDIT_CHOICE_ALL:
+            subject = readSubject();
+            clearInputBuffer();
+            break;
+        default:
+            break;
+    }
+
+    return subject;
+}
+
+SubjectList editSubject(SubjectList subjectList)
+{
+    printf("\n=== Edit Subject ===\n");
+    if (subjectList.numSubjects == 0)
+    {
+        printf("No subjects available to edit.\n");
+        return subjectList;
+    }
+
+    char targetClassCode[CLASS_CODE_SIZE];
+    readValidString(targetClassCode, MAX_CLASS_CODE_LEN, false, PROMPT_CLASS_CODE);
+
+    int idx = findSubjectIndexByClassCode(subjectList, targetClassCode);
+    if (idx == INDEX_NOT_FOUND)
+    {
+        printf("No subject found with class code: %s.\n", targetClassCode);
+        return subjectList;
+    }
+
+    int editChoice = readValidInput(EDIT_CHOICE_BASIC, EDIT_CHOICE_ALL, PROMPT_EDIT_CHOICE);
+    clearInputBuffer();
+
+    subjectList.subjects[idx] = editSubjectSection(subjectList.subjects[idx], editChoice);
+    printf("Subject updated successfully.\n");
+    return subjectList;
+}
+
+SubjectList deleteSubject(SubjectList subjectList)
+{
+    printf("\n=== Delete Subject ===\n");
+    if (subjectList.numSubjects == 0)
+    {
+        printf("No subjects available to delete.\n");
+        return subjectList;
+    }
+
+    char targetClassCode[CLASS_CODE_SIZE];
+    readValidString(targetClassCode, MAX_CLASS_CODE_LEN, false, PROMPT_CLASS_CODE);
+
+    int idx = findSubjectIndexByClassCode(subjectList, targetClassCode);
+    if (idx == INDEX_NOT_FOUND)
+    {
+        printf("No subject found with class code: %s.\n", targetClassCode);
+        return subjectList;
+    }
+
+    Date currentDate = readExactDate(PROMPT_CURRENT_DATE);
+    clearInputBuffer();
+
+    if (!isDateBefore(currentDate, subjectList.subjects[idx].period.beginDate))
+    {
+        printf("Cannot delete subject: subject has already started.\n");
+        return subjectList;
+    }
+
+    for (int j = idx; j < subjectList.numSubjects - 1; j++)
+    {
+        subjectList.subjects[j] = subjectList.subjects[j + 1];
+    }
+    subjectList.numSubjects--;
+
+    printf("Subject deleted successfully.\n");
+    return subjectList;
 }
