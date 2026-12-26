@@ -73,7 +73,7 @@
   - **Subject lookup (Edit & Delete):** Trim leading/trailing spaces from `targetClassCode` before validation (`length` in `[1; 19]`, no internal spaces; if invalid, display `"Error: not valid, please retry."` and re-prompt). Match against `subjects[i].classCode` (`0 <= i < numSubjects`) using exact, case-sensitive comparison and select the first matching index `idx`.
   - **Add Subject:**
     - If `numSubjects >= 10`: reject without prompting subject fields and keep `subjectList` unchanged.
-- If `numSubjects < 10`: read and validate a new `Subject` (synchronizing derived `gradeInfo.finalSum` and `gradeInfo.letterGrade`), append it at `subjects[numSubjects]`, and increment `numSubjects` by `1`.
+    - If `numSubjects < 10`: read and validate a new `Subject` (synchronizing derived `gradeInfo.finalSum` and `gradeInfo.letterGrade`), append it at `subjects[numSubjects]`, and increment `numSubjects` by `1`.
   - **Edit Subject:**
     - If `numSubjects == 0`: stop immediately without prompting `targetClassCode` or `editChoice`.
     - If `targetClassCode` is not found: stop without prompting `editChoice`.
@@ -99,7 +99,7 @@
     - Input: Subject has `beginDate = 01/09/2026`; `currentDate = 01/09/2026` (exact start), `02/09/2026` (after), vs. `31/08/2026` (before).
     - Expected Response: `01/09/2026` and `02/09/2026` reject with `"Cannot delete subject: subject has already started."`; `31/08/2026` deletes the subject and shifts remaining subjects left.
   - Deleting when target class code is not found (or invalid):
-- Input: `targetClassCode = "CS999"` (not found) or `"   "` (empty after trim).
+    - Input: `targetClassCode = "CS999"` (not found) or `"   "` (empty after trim).
     - Expected Response: `"CS999"` displays `"No subject found with class code: CS999."` without prompting `currentDate`; `"   "` displays `"Error: not valid, please retry."` and prompts re-entry.
   - Invalid `currentDate` during Delete:
     - Input: Matching subject found; user inputs `29/02/2026`, `31/04/2026`, or year `2025`.
