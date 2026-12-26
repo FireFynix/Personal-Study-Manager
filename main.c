@@ -100,26 +100,7 @@
 #define GPA_SCALE_DIVISOR 10
 #define GPA_DECIMAL_BASE 100
 
-#define PROMPT_CREDITS 1
-#define PROMPT_SEMESTER 2
-#define PROMPT_STUDY_DAYS 3
-#define PROMPT_WEEKDAY_DAY1 4
-#define PROMPT_WEEKDAY_DAY2 5
-#define PROMPT_WEEKDAY_DAY3 6
-#define PROMPT_TOTAL_SESSIONS 7
-#define PROMPT_ABSENT_SESSIONS 8
-#define PROMPT_NUM_TESTS 9
-#define PROMPT_NUM_SUBJECTS 10
-#define PROMPT_SEARCH_SEMESTER 11
-#define PROMPT_EDIT_CHOICE 12
-
-#define PROMPT_BEGIN_DATE 1
-#define PROMPT_END_DATE 2
-#define PROMPT_CURRENT_DATE 3
-#define PROMPT_CLASS_CODE 1
-#define PROMPT_SUBJECT_NAME 2
-#define DAY_INDEX_FIRST 1
-#define DAY_INDEX_SECOND 2
+#define WEEKDAY_PROMPT_SIZE 30
 
 #define EDIT_CHOICE_BASIC 1
 #define EDIT_CHOICE_SCHEDULE 2
@@ -203,7 +184,7 @@ bool isTimeInvalid(Session session);
 void printWeekday(int w);
 bool isAttendanceInvalid(Attendance attendance);
 float calculateAbsentRate(Attendance attendance);
-int readValidInput(int min, int max, int promptId);
+int readValidInput(int min, int max, const char prompt[], const char errorMsg[]);
 Attendance readAttendance(void);
 void printAttendanceInfo(Attendance attendance);
 
@@ -213,7 +194,7 @@ Schedule readSchedule(void);
 void printSchedule(Schedule schedule);
 bool isDateInvalid(Date date);
 bool isPeriodInvalid(Period period);
-Date readExactDate(int promptId);
+Date readExactDate(const char prompt[]);
 Period readPeriod(void);
 void printExactDate(Date date);
 void printPeriod(Period period);
@@ -228,7 +209,7 @@ void clearInputBuffer(void);
 void trimWhitespace(char str[]);
 bool hasWhitespace(char str[]);
 
-void readValidString(char dest[], int maxLen, bool allowInternalSpaces, int promptId);
+void readValidString(char dest[], int maxLen, bool allowInternalSpaces, const char prompt[]);
 void assignLetterGrade(char letterGrade[], float avg);
 float convertLetterToGpa4(const char letterGrade[]);
 void printGradebook(SubjectList subjectList);
@@ -269,7 +250,7 @@ int main(void)
     printAllSubjects(subjectList);
 
     printf("\n");
-    int searchSemester = readValidInput(MIN_SEMESTER, MAX_SEMESTER, PROMPT_SEARCH_SEMESTER);
+    int searchSemester = readValidInput(MIN_SEMESTER, MAX_SEMESTER, "Enter semester to search: ", "Error: not valid, please retry.");
 
     printSubjectsBySemester(subjectList, searchSemester);
     printSemesterGpa(subjectList, searchSemester);
@@ -353,74 +334,19 @@ float calculateAbsentRate(Attendance attendance)
     return ((float)attendance.absentSessions / (float)attendance.totalSessions) * PERCENT_SCALE;
 }
 
-int readValidInput(int min, int max, int promptId)
+int readValidInput(int min, int max, const char prompt[], const char errorMsg[])
 {
     long long val;
     bool isInvalid;
     do
     {
-        switch (promptId)
-        {
-            case PROMPT_CREDITS:
-                printf("Insert the number of credits: ");
-                break;
-            case PROMPT_SEMESTER:
-                printf("Enter semester: ");
-                break;
-            case PROMPT_STUDY_DAYS:
-                printf("Enter number of studying days per week (1-3): ");
-                break;
-            case PROMPT_WEEKDAY_DAY1:
-                printf("Enter weekday for day 1: ");
-                break;
-            case PROMPT_WEEKDAY_DAY2:
-                printf("Enter weekday for day 2: ");
-                break;
-            case PROMPT_WEEKDAY_DAY3:
-                printf("Enter weekday for day 3: ");
-                break;
-            case PROMPT_TOTAL_SESSIONS:
-                printf("Enter total sessions: ");
-                break;
-            case PROMPT_ABSENT_SESSIONS:
-                printf("Enter absent sessions: ");
-                break;
-            case PROMPT_NUM_TESTS:
-                printf("Enter number of tests: ");
-                break;
-            case PROMPT_NUM_SUBJECTS:
-                printf("Enter number of subjects (1-10): ");
-                break;
-            case PROMPT_SEARCH_SEMESTER:
-                printf("Enter semester to search: ");
-                break;
-            case PROMPT_EDIT_CHOICE:
-                printf("Enter section to edit (1-Basic, 2-Schedule, 3-Period, 4-Teacher, 5-Attendance, 6-Grades, 7-All): ");
-                break;
-            default:
-                break;
-        }
+        printf("%s", prompt);
         scanf("%lld", &val);
         isInvalid = !(val >= min && val <= max);
 
         if (isInvalid)
         {
-            if (promptId == PROMPT_CREDITS)
-            {
-                printf("Credits only from 0 to 20, please retry\n");
-            }
-            else if (promptId == PROMPT_TOTAL_SESSIONS || promptId == PROMPT_ABSENT_SESSIONS)
-            {
-                printf("Error: Not valid, retry.\n");
-            }
-            else if (promptId == PROMPT_NUM_TESTS || promptId == PROMPT_NUM_SUBJECTS)
-            {
-                printf("Error: Entry must be between 1 and 10\n");
-            }
-            else
-            {
-                printf("Error: not valid, please retry.\n");
-            }
+            printf("%s\n", errorMsg);
         }
     } while (isInvalid);
     return (int)val;
@@ -432,8 +358,8 @@ Attendance readAttendance(void)
     bool isInvalid;
     do
     {
-        attendance.totalSessions = readValidInput(MIN_SESSIONS, MAX_SESSIONS, PROMPT_TOTAL_SESSIONS);
-        attendance.absentSessions = readValidInput(MIN_SESSIONS, MAX_SESSIONS, PROMPT_ABSENT_SESSIONS);
+        attendance.totalSessions = readValidInput(MIN_SESSIONS, MAX_SESSIONS, "Enter total sessions: ", "Error: Not valid, retry.");
+        attendance.absentSessions = readValidInput(MIN_SESSIONS, MAX_SESSIONS, "Enter absent sessions: ", "Error: Not valid, retry.");
 
         isInvalid = isAttendanceInvalid(attendance);
         if (isInvalid)
@@ -454,9 +380,16 @@ void printAttendanceInfo(Attendance attendance)
 Session readExactSchedule(int dayIndex)
 {
     Session session;
-    int promptId = (dayIndex == DAY_INDEX_FIRST) ? PROMPT_WEEKDAY_DAY1 : ((dayIndex == DAY_INDEX_SECOND) ? PROMPT_WEEKDAY_DAY2 : PROMPT_WEEKDAY_DAY3);
-    session.weekday = readValidInput(MIN_WEEKDAY, MAX_WEEKDAY, promptId);
-
+    const char weekdayPrompts[MAX_STUDY_DAYS][WEEKDAY_PROMPT_SIZE] = {
+        "Enter weekday for day 1: ",
+        "Enter weekday for day 2: ",
+        "Enter weekday for day 3: "
+    };
+    session.weekday = readValidInput(
+        MIN_WEEKDAY,
+        MAX_WEEKDAY,
+        weekdayPrompts[dayIndex - MIN_STUDY_DAYS],
+        "Error: not valid, please retry.");
     bool isInvalidTime;
 
     do
@@ -482,7 +415,7 @@ void printSession(Session session)
 Schedule readSchedule(void)
 {
     Schedule schedule;
-    schedule.numSessions = readValidInput(MIN_STUDY_DAYS, MAX_STUDY_DAYS, PROMPT_STUDY_DAYS);
+    schedule.numSessions = readValidInput(MIN_STUDY_DAYS, MAX_STUDY_DAYS, "Enter number of studying days per week (1-3): ", "Error: not valid, please retry.");
     for (int i = 0; i < schedule.numSessions; i++)
     {
         schedule.sessions[i] = readExactSchedule(i + 1);
@@ -533,25 +466,14 @@ bool isPeriodInvalid(Period period)
     return (period.endDate.day <= period.beginDate.day);
 }
 
-Date readExactDate(int promptId)
+Date readExactDate(const char prompt[])
 {
     Date date;
     bool isInvDate;
 
     do
     {
-        if (promptId == PROMPT_BEGIN_DATE)
-        {
-            printf("Enter beginning date (DD MM YYYY): ");
-        }
-        else if (promptId == PROMPT_CURRENT_DATE)
-        {
-            printf("Enter current date (DD MM YYYY): ");
-        }
-        else
-        {
-            printf("Enter ending date (DD MM YYYY): ");
-        }
+        printf("%s", prompt);
         scanf("%d %d %d", &date.day, &date.month, &date.year);
 
         isInvDate = isDateInvalid(date);
@@ -572,8 +494,8 @@ Period readPeriod(void)
 
     do
     {
-        period.beginDate = readExactDate(PROMPT_BEGIN_DATE);
-        period.endDate = readExactDate(PROMPT_END_DATE);
+        period.beginDate = readExactDate("Enter beginning date (DD MM YYYY): ");    
+        period.endDate = readExactDate("Enter ending date (DD MM YYYY): ");
 
         isPeriodInv = isPeriodInvalid(period);
         if (isPeriodInv)
@@ -622,7 +544,7 @@ bool isGradeInfoValid(GradeInfo gradeInfo)
 GradeInfo readGradeInfo(void)
 {
     GradeInfo gradeInfo;
-    gradeInfo.numTests = readValidInput(MIN_TESTS, MAX_TESTS, PROMPT_NUM_TESTS);
+    gradeInfo.numTests = readValidInput(MIN_TESTS, MAX_TESTS, "Enter number of tests: ", "Error: Entry must be between 1 and 10");
 
     float g;
     bool isGInvalid;
@@ -677,11 +599,11 @@ Subject readSubject(void)
 {
     Subject subject;
 
-    readValidString(subject.classCode, MAX_CLASS_CODE_LEN, false, PROMPT_CLASS_CODE);
-    readValidString(subject.subjectName, MAX_SUBJECT_NAME_LEN, true, PROMPT_SUBJECT_NAME);
+    readValidString(subject.classCode, MAX_CLASS_CODE_LEN, false, "Enter class code: ");
+    readValidString(subject.subjectName, MAX_SUBJECT_NAME_LEN, true, "Enter subject name: ");
     subject.teacher = readTeacher();
-    subject.credits = readValidInput(MIN_CREDITS, MAX_CREDITS, PROMPT_CREDITS);
-    subject.semester = readValidInput(MIN_SEMESTER, MAX_SEMESTER, PROMPT_SEMESTER);
+    subject.credits = readValidInput(MIN_CREDITS, MAX_CREDITS, "Insert the number of credits: ", "Credits only from 0 to 20, please retry");
+    subject.semester = readValidInput(MIN_SEMESTER, MAX_SEMESTER, "Enter semester: ", "Error: not valid, please retry.");
     subject.schedule = readSchedule();
     subject.attendance = readAttendance();
     subject.gradeInfo = readGradeInfo();
@@ -693,7 +615,7 @@ Subject readSubject(void)
 SubjectList readSubjectList(void)
 {
     SubjectList subjectList;
-    subjectList.numSubjects = readValidInput(MIN_SUBJECTS, MAX_SUBJECTS, PROMPT_NUM_SUBJECTS);
+    subjectList.numSubjects = readValidInput(MIN_SUBJECTS, MAX_SUBJECTS, "Enter number of subjects (1-10): ", "Error: Entry must be between 1 and 10");
 
     for (int i = 0; i < subjectList.numSubjects; i++)
     {
@@ -819,21 +741,14 @@ bool hasWhitespace(char str[])
     return false;
 }
 
-void readValidString(char dest[], int maxLen, bool allowInternalSpaces, int promptId)
+void readValidString(char dest[], int maxLen, bool allowInternalSpaces, const char prompt[])
 {
     char buffer[INPUT_BUFFER_SIZE];
     bool isInvalid;
 
     do
     {
-        if (promptId == PROMPT_CLASS_CODE)
-        {
-            printf("Enter class code: ");
-        }
-        else
-        {
-            printf("Enter subject name: ");
-        }
+        printf("%s", prompt);
 
         if (fgets(buffer, (int)sizeof(buffer), stdin) == NULL)
         {
@@ -1354,10 +1269,10 @@ Subject editSubjectSection(Subject subject, int editChoice)
     switch (editChoice)
     {
         case EDIT_CHOICE_BASIC:
-            readValidString(subject.classCode, MAX_CLASS_CODE_LEN, false, PROMPT_CLASS_CODE);
-            readValidString(subject.subjectName, MAX_SUBJECT_NAME_LEN, true, PROMPT_SUBJECT_NAME);
-            subject.credits = readValidInput(MIN_CREDITS, MAX_CREDITS, PROMPT_CREDITS);
-            subject.semester = readValidInput(MIN_SEMESTER, MAX_SEMESTER, PROMPT_SEMESTER);
+            readValidString(subject.classCode, MAX_CLASS_CODE_LEN, false, "Enter class code: ");
+            readValidString(subject.subjectName, MAX_SUBJECT_NAME_LEN, true, "Enter subject name: ");
+            subject.credits = readValidInput(MIN_CREDITS, MAX_CREDITS, "Insert the number of credits: ", "Credits only from 0 to 20, please retry");
+            subject.semester = readValidInput(MIN_SEMESTER, MAX_SEMESTER, "Enter semester: ", "Error: not valid, please retry.");
             clearInputBuffer();
             break;
         case EDIT_CHOICE_SCHEDULE:
@@ -1400,7 +1315,7 @@ SubjectList editSubject(SubjectList subjectList)
     }
 
     char targetClassCode[CLASS_CODE_SIZE];
-    readValidString(targetClassCode, MAX_CLASS_CODE_LEN, false, PROMPT_CLASS_CODE);
+    readValidString(targetClassCode, MAX_CLASS_CODE_LEN, false, "Enter class code: ");
 
     int idx = findSubjectIndexByClassCode(subjectList, targetClassCode);
     if (idx == INDEX_NOT_FOUND)
@@ -1409,7 +1324,11 @@ SubjectList editSubject(SubjectList subjectList)
         return subjectList;
     }
 
-    int editChoice = readValidInput(EDIT_CHOICE_BASIC, EDIT_CHOICE_ALL, PROMPT_EDIT_CHOICE);
+    int editChoice = readValidInput(
+    EDIT_CHOICE_BASIC,
+    EDIT_CHOICE_ALL,
+    "Enter section to edit (1-Basic, 2-Schedule, 3-Period, 4-Teacher, 5-Attendance, 6-Grades, 7-All): ",
+    "Error: not valid, please retry.");
     clearInputBuffer();
 
     subjectList.subjects[idx] = editSubjectSection(subjectList.subjects[idx], editChoice);
@@ -1427,7 +1346,7 @@ SubjectList deleteSubject(SubjectList subjectList)
     }
 
     char targetClassCode[CLASS_CODE_SIZE];
-    readValidString(targetClassCode, MAX_CLASS_CODE_LEN, false, PROMPT_CLASS_CODE);
+    readValidString(targetClassCode, MAX_CLASS_CODE_LEN, false, "Enter class code: ");
 
     int idx = findSubjectIndexByClassCode(subjectList, targetClassCode);
     if (idx == INDEX_NOT_FOUND)
@@ -1436,7 +1355,7 @@ SubjectList deleteSubject(SubjectList subjectList)
         return subjectList;
     }
 
-    Date currentDate = readExactDate(PROMPT_CURRENT_DATE);
+    Date currentDate = readExactDate("Enter current date (DD MM YYYY): ");
     clearInputBuffer();
 
     if (!isDateBefore(currentDate, subjectList.subjects[idx].period.beginDate))
