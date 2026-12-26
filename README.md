@@ -39,6 +39,79 @@
 
 ## 3. Versions
 
+### v0.20.0
+
+#### 1. Requirements: RC014
+- Tôi muốn thêm, sửa và xóa môn. Chỉ xóa được môn chưa đến ngày bắt đầu, so với ngày hôm nay do tôi nhập vào.
+
+#### 2. Clarification
+- Focus / Scope:
+  - Extend the subject management system built on `SubjectList` (`subjects[10]` and `numSubjects`) from RC013 to support adding, editing, and deleting subjects.
+  - Enforce the deletion rule: a subject can only be deleted if its beginning date (`period.beginDate`) has not yet arrived compared to today's date (`currentDate`) inputted by the user.
+  - Preserve all existing structs, validation rules, and viewing/search features from RC013.
+- Input:
+  - Existing data reused from RC013: `subjectList` (`SubjectList`: `subjects[10]` and `numSubjects`, integer, range `[0; 10]`).
+  - For Add Subject:
+    - All fields of a new `Subject` (`classCode`, `subjectName`, `credits`, `semester`, `schedule`, `period`, `teacher`, `attendance`, `gradeInfo`) following RC013 types, ranges, and validation rules.
+  - For Edit Subject:
+    - Target class code (`targetClassCode`, string, length `[1; 19]` after trimming, no internal spaces).
+    - Prompted only if a matching subject is found:
+      - Section choice (`editChoice`, guaranteed to be integer, range `[1; 7]`): `1` = basic info, `2` = `schedule`, `3` = `period`, `4` = `teacher`, `5` = `attendance`, `6` = `gradeInfo`, `7` = all information.
+      - New values for the chosen section(s), following RC013 validation rules.
+  - For Delete Subject:
+    - Target class code (`targetClassCode`, string, length `[1; 19]` after trimming, no internal spaces).
+    - Prompted only if a matching subject is found:
+      - Today's date (`currentDate`, `Date` struct: `day`, `month`, `year` — valid calendar date with leap-year rules, `year` in `[2026; 2032]`).
+- Output:
+  - Status messages:
+    - Add: `"Subject added successfully."` or `"Cannot add subject: list is full (maximum 10 subjects)."`
+    - Edit: `"Subject updated successfully."`, `"No subjects available to edit."`, or `"No subject found with class code: <targetClassCode>."`
+    - Delete: `"Subject deleted successfully."`, `"No subjects available to delete."`, `"No subject found with class code: <targetClassCode>."`, or `"Cannot delete subject: subject has already started."`
+  - Existing views reflect the updated `subjectList` (displaying `"No subjects available."` when `numSubjects == 0`).
+- Business rules:
+  - **Capacity & empty-list safety:** Maintain `numSubjects` within `[0; 10]`. When `numSubjects == 0`, existing views/searches display `"No subjects available."` without reading unused slots.
+  - **Subject lookup (Edit & Delete):** Trim leading/trailing spaces from `targetClassCode` before validation (`length` in `[1; 19]`, no internal spaces; if invalid, display `"Error: not valid, please retry."` and re-prompt). Match against `subjects[i].classCode` (`0 <= i < numSubjects`) using exact, case-sensitive comparison and select the first matching index `idx`.
+  - **Add Subject:**
+    - If `numSubjects >= 10`: reject without prompting subject fields and keep `subjectList` unchanged.
+- If `numSubjects < 10`: read and validate a new `Subject` (synchronizing derived `gradeInfo.finalSum` and `gradeInfo.letterGrade`), append it at `subjects[numSubjects]`, and increment `numSubjects` by `1`.
+  - **Edit Subject:**
+    - If `numSubjects == 0`: stop immediately without prompting `targetClassCode` or `editChoice`.
+    - If `targetClassCode` is not found: stop without prompting `editChoice`.
+    - If found at `idx`: prompt `editChoice` in `[1; 7]` (if outside `[1; 7]`, display `"Error: not valid, please retry."` and re-prompt), validate and overwrite only the selected section(s) of `subjects[idx]`, leaving unselected fields intact. Whenever `gradeInfo` is updated, re-synchronize `finalSum` and `letterGrade` immediately.
+  - **Delete Subject:**
+    - If `numSubjects == 0`: stop immediately without prompting `targetClassCode` or `currentDate`.
+    - If `targetClassCode` is not found: stop without prompting `currentDate`.
+    - If found at `idx`: prompt and validate `currentDate` (if invalid, display `"Error, not valid, please retry."` and re-prompt), then compare chronologically with `subjects[idx].period.beginDate`:
+      - If `currentDate >= beginDate` (today is on or after start date): reject deletion and keep `subjectList` unchanged.
+      - If `currentDate < beginDate` (strictly before start date): remove `subjects[idx]`, shift subsequent subjects left to preserve order, and decrement `numSubjects` by `1`.
+  - **Date comparison:** `currentDate < beginDate` holds iff (`currentDate.year < beginDate.year`) OR (`year` equal AND `currentDate.month < beginDate.month`) OR (`year` and `month` equal AND `currentDate.day < beginDate.day`).
+- Edge cases:
+  - Adding when list is full (`numSubjects == 10`):
+    - Input: Attempt to add an 11th subject.
+    - Expected Response: Display `"Cannot add subject: list is full (maximum 10 subjects)."` without prompting subject fields; existing 10 subjects remain unchanged.
+  - Out-of-range `editChoice`:
+    - Input: Matching subject found during Edit; user enters `editChoice = 0` or `8`.
+    - Expected Response: Display `"Error: not valid, please retry."` and prompt re-entry for `editChoice`.
+  - Editing grades (`editChoice = 6`) updates derived fields:
+    - Input: Update grades from `[5.0, 5.0]` (`finalSum = 10.0`, `letterGrade = "D+"`) to `[9.0, 9.5]`.
+    - Expected Response: `finalSum` (`18.5`) and `letterGrade` (`"A+"`) update immediately across all views; all unselected fields remain intact.
+  - Deleting on, before, and after the start date:
+    - Input: Subject has `beginDate = 01/09/2026`; `currentDate = 01/09/2026` (exact start), `02/09/2026` (after), vs. `31/08/2026` (before).
+    - Expected Response: `01/09/2026` and `02/09/2026` reject with `"Cannot delete subject: subject has already started."`; `31/08/2026` deletes the subject and shifts remaining subjects left.
+  - Deleting when target class code is not found (or invalid):
+- Input: `targetClassCode = "CS999"` (not found) or `"   "` (empty after trim).
+    - Expected Response: `"CS999"` displays `"No subject found with class code: CS999."` without prompting `currentDate`; `"   "` displays `"Error: not valid, please retry."` and prompts re-entry.
+  - Invalid `currentDate` during Delete:
+    - Input: Matching subject found; user inputs `29/02/2026`, `31/04/2026`, or year `2025`.
+    - Expected Response: Display `"Error, not valid, please retry."` and prompt re-entry for `currentDate`.
+  - Deleting the only subject (`numSubjects == 1` -> `0`):
+    - Input: 1 subject with `beginDate = 10/10/2026`, `currentDate = 01/10/2026`.
+    - Expected Response: Subject is deleted (`numSubjects = 0`); subsequent views display `"No subjects available."`.
+- Out of scope:
+  - Interactive menu loop to repeatedly pick features and recording individual present/absent sessions
+  - Enforcing unique `classCode` across all subjects or asking for deletion confirmation prompts.
+  - Automatically reading the system clock date instead of user-inputted `currentDate`
+
 ### v0.19.0
 
 #### 1. Requirements: RC013
